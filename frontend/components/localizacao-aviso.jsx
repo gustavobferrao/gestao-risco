@@ -23,7 +23,7 @@ function textoOrigem({ origem, cidade }) {
   }
 }
 
-function EscolherCidade({ localizacao, rotulo }) {
+export function EscolherCidade({ localizacao, rotulo }) {
   const req = useApi((signal) => localidadesService.atendidas({ signal }), [])
   const cidades = req.dados ?? []
   return (

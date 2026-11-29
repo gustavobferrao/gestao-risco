@@ -12,7 +12,7 @@ const abas = [
   { id: 'alertas', label: 'Alertas' },
   { id: 'abrigos', label: 'Abrigos' },
   { id: 'historico', label: 'Histórico' },
-  { id: 'previsao', label: 'Previsão IA' },
+  { id: 'previsao', label: 'Previsão do tempo' },
   { id: 'equipe', label: 'Equipe' },
 ]
 

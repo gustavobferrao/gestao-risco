@@ -88,13 +88,16 @@ export function NewAlertModal({ inicial, onEmitir, onFechar }) {
   const [instrucao, setInstrucao] = useState(inicial?.instrucao ?? '')
   const [tentou, setTentou] = useState(false)
 
-  // sugestão da previsão vem com o nome da área: pré-seleciona se existir na API
+  // sugestão da previsão vem com o nome da cidade do aviso: pré-seleciona as áreas
+  // de risco dessa cidade (ou a área com esse nome, se houver)
   const nomeSugerido = inicial?.area
   const areasCarregadas = areasReq.dados
   useEffect(() => {
     if (!nomeSugerido || !areasCarregadas) return
-    const encontrada = areasCarregadas.find((a) => a.nome.toLowerCase() === nomeSugerido.toLowerCase())
-    if (encontrada) setSelecionadas((atual) => new Set(atual).add(encontrada.id))
+    const alvo = nomeSugerido.toLowerCase()
+    const encontradas = areasCarregadas.filter((a) => a.nome.toLowerCase() === alvo || a.localidade?.toLowerCase() === alvo)
+    if (encontradas.length > 0)
+      setSelecionadas((atual) => new Set([...atual, ...encontradas.map((a) => a.id)]))
   }, [nomeSugerido, areasCarregadas])
 
   const alternarArea = (id) =>

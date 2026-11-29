@@ -7,7 +7,7 @@ import { AgentNavbar } from '@/components/agent/agent-navbar'
 import { HistoryList } from '@/components/agent/history-list'
 import { NewAlertModal } from '@/components/agent/new-alert-modal'
 import { ShelterList } from '@/components/agent/shelter-list'
-import { AIForecastPage } from '@/components/ai-forecast-page'
+import { ForecastPage } from '@/components/forecast-page'
 import { alertasService } from '@/lib/api/services'
 import { useApi } from '@/lib/api/use-api'
 import { useAuth } from '@/lib/auth-context'
@@ -136,7 +136,7 @@ export function AgentApp({ onLogout }) {
         )}
         {view === 'abrigos' && <ShelterList abrigos={abrigos} onSalvar={salvarAbrigo} />}
         {view === 'historico' && <HistoryList alertas={alertas} onVerArea={verArea} />}
-        {view === 'previsao' && <AIForecastPage perfil="agente" onEmitirPreventivo={abrirModal} />}
+        {view === 'previsao' && <ForecastPage perfil="agente" onEmitirPreventivo={abrirModal} />}
         {view === 'equipe' && <TeamPage />}
       </main>
 

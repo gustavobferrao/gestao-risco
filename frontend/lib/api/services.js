@@ -154,3 +154,15 @@ export const eventosClimaticosService = {
     return api('/api/eventos-climaticos', { signal })
   },
 }
+
+export const previsaoService = {
+  /** Previsão de 5 dias do INMET: { cidade, uf, dias: [...], atualizadoEm, desatualizada }. */
+  previsao(codigoIbge, { signal } = {}) {
+    return api('/api/previsao', { params: { ibge: codigoIbge }, signal })
+  },
+
+  /** Avisos do INMET que cobrem a cidade: { avisos: [...], atualizadoEm, desatualizada }. */
+  avisos(codigoIbge, { signal } = {}) {
+    return api('/api/avisos-meteorologicos', { params: { ibge: codigoIbge }, signal })
+  },
+}

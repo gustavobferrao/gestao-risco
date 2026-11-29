@@ -122,26 +122,3 @@ export const abrigosAgenteIniciais = [
     coords: { lat: -23.5106, lng: -46.6250 },
   },
 ]
-
-export const previsaoIA = [
-  { dia: 'Hoje', semana: 'Sáb', data: '14/11', condicao: 'tempestade', condicaoLabel: 'Tempestade', risco: 'critico', prob: 92, elNino: true },
-  { dia: 'Domingo', semana: 'Dom', data: '15/11', condicao: 'chuva-forte', condicaoLabel: 'Chuva forte', risco: 'alto', prob: 78, elNino: true },
-  { dia: 'Segunda', semana: 'Seg', data: '16/11', condicao: 'chuva', condicaoLabel: 'Chuva moderada', risco: 'medio', prob: 54, elNino: true },
-  { dia: 'Terça', semana: 'Ter', data: '17/11', condicao: 'nublado', condicaoLabel: 'Nublado', risco: 'info', prob: 28 },
-  { dia: 'Quarta', semana: 'Qua', data: '18/11', condicao: 'sol', condicaoLabel: 'Sol com nuvens', risco: 'seguro', prob: 9, rotulo: 'BAIXO' },
-]
-
-export const analiseIA = {
-  morador:
-    'Com base no histórico de chuvas e na saturação atual do solo, a Zona Leste tem risco elevado de alagamento nos próximos 2 dias. Nas encostas, como o Morro da Esperança, o solo já está encharcado e qualquer chuva forte pode causar deslizamentos. Se morar em área de risco, deixe a mochila de emergência pronta e saiba qual é o abrigo mais próximo.',
-  agente:
-    'Com base no histórico de chuvas e na saturação atual do solo, a Zona Leste tem risco elevado de alagamento nos próximos 2 dias, com pico de precipitação entre domingo e segunda. As encostas do Morro da Esperança seguem com solo saturado, o que aumenta a chance de novos deslizamentos. Recomenda-se emitir um alerta preventivo e revisar a capacidade dos abrigos da região.',
-}
-
-export const alertaPreventivoSugerido = {
-  area: 'Zona Leste',
-  tipo: 'alagamento',
-  severidade: 'alto',
-  instrucao:
-    'Previsão de chuva forte nos próximos 2 dias. Evite áreas alagáveis, mantenha documentos em local seguro e saiba qual é o abrigo mais próximo.',
-}
