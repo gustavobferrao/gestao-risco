@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ClaimPage } from '@/components/claim-page'
 import { CriticalAlertTakeover } from '@/components/critical-alert-takeover'
 import { AgentApp } from '@/components/agent/agent-app'
@@ -13,6 +13,7 @@ import { PreferencesPage } from '@/components/preferences-page'
 import { SOSButton } from '@/components/sos-button'
 import { SignupFlow } from '@/components/signup/signup-flow'
 import { resumoPets } from '@/components/pet-toggle-fields'
+import { areaDoAlertaMaisGrave, medirAPartirDe } from '@/lib/api/adapters'
 import { abrigosService, alertasService, enderecoService } from '@/lib/api/services'
 import { useApi } from '@/lib/api/use-api'
 import { useAuth } from '@/lib/auth-context'
@@ -23,6 +24,8 @@ import { useLocalizacao } from '@/lib/use-localizacao'
 import { chamadoInicial } from '@/lib/mock-data'
 
 const INTERVALO_ATUALIZACAO_MS = 60 * 1000
+// abrigos ativos da cidade: o bastante para achar o mais perto da área do alerta
+const LIMITE_ABRIGOS = 50
 const AGUARDANDO = new Promise(() => {})
 
 function horaAgora() {
@@ -51,7 +54,7 @@ function Dashboard({ onLogout }) {
     // enquanto a cidade não resolve, a busca fica pendente (carregando)
     // sem cidade não há abrigo para indicar: lista vazia e a tela pede a cidade
     (signal) => {
-      if (ibge) return abrigosService.daCidade({ ibge, limite: 6 }, { signal })
+      if (ibge) return abrigosService.daCidade({ ibge, limite: LIMITE_ABRIGOS }, { signal })
       return semLocal ? Promise.resolve([]) : AGUARDANDO
     },
     [ibge, semLocal],
@@ -64,9 +67,22 @@ function Dashboard({ onLogout }) {
     return () => clearInterval(id)
   }, [recarregarAlertas])
 
-  // cancelado = emitido por engano; não aparece para o cidadão
-  const alertas = (alertasReq.dados ?? []).filter((a) => a.status !== 'cancelado')
-  const abrigos = abrigosReq.dados ?? []
+  // cancelado = emitido por engano; não aparece para o cidadão.
+  // O morador vê só os alertas da cidade dele (sem cidade definida, vê todos).
+  const alertas = useMemo(
+    () =>
+      (alertasReq.dados ?? []).filter(
+        (a) => a.status !== 'cancelado' && (!ibge || a.areas.some((ar) => ar.codigoIbge === ibge)),
+      ),
+    [alertasReq.dados, ibge],
+  )
+
+  // Com alerta ativo na cidade, os abrigos são medidos a partir da área do alerta
+  // mais grave (é de lá que o morador sai); sem alerta, a partir do centro.
+  const abrigos = useMemo(
+    () => medirAPartirDe(abrigosReq.dados ?? [], areaDoAlertaMaisGrave(alertas, ibge)),
+    [abrigosReq.dados, alertas, ibge],
+  )
 
   const alertaCritico = alertas.find((a) => a.status === 'ativo' && a.nivel_severidade === 'critico')
   const abrigo = abrigos.find((a) => a.recomendado)

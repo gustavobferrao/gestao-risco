@@ -6,7 +6,7 @@ import { Carregando, ErroApi } from '@/components/api-state'
 import { MapsRedirectButton } from '@/components/maps-redirect-button'
 import { LocalizacaoAviso } from '@/components/localizacao-aviso'
 import { RiskMap } from '@/components/risk-map'
-import { kmDoCentro } from '@/lib/format'
+import { distanciaAbrigo } from '@/lib/format'
 import { PetFilter, PetVagas, ShelterPetBadge } from '@/components/shelter-pet-badge'
 
 function ListaAbrigos({ abrigos }) {
@@ -35,7 +35,7 @@ function ListaAbrigos({ abrigos }) {
             <p className="text-sm text-ink2">{a.endereco}</p>
             <p className="flex items-center gap-2 text-base">
               <Footprints className="size-5 shrink-0" aria-hidden="true" />
-              {kmDoCentro(a.distanciaKm)}
+              {distanciaAbrigo(a)}
             </p>
             <p className="flex items-center gap-2 text-base">
               <Users className="size-5 shrink-0" aria-hidden="true" />
@@ -90,7 +90,7 @@ export function MapPage({ abrigos, abrigosReq, localizacao, onVerArea }) {
             <h2 id="titulo-abrigos" className="text-2xl font-extrabold">
               Abrigos da cidade
             </h2>
-            <LocalizacaoAviso localizacao={localizacao} className="mt-1" />
+            <LocalizacaoAviso localizacao={localizacao} referencia={abrigos[0]?.referencia} className="mt-1" />
           </div>
           {temDadosPets && <PetFilter id="morador-filtro-pets" checked={soPets} onChange={setSoPets} />}
         </div>

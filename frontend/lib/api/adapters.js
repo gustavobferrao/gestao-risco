@@ -1,6 +1,8 @@
 // Adaptadores: convertem os DTOs da API para o formato que os componentes já usam.
 // Mantém as telas desacopladas dos nomes/enums do backend.
 
+import { distanciaKm } from '@/lib/geo'
+
 // Severidade do alerta (API) -> chave de lib/severity.js
 export const SEVERIDADE_API_PARA_FRONT = {
   CRITICO: 'critico',
@@ -60,7 +62,15 @@ export function adaptarAlerta(a) {
     nivel_severidade: nivel,
     status: STATUS_ALERTA_API_PARA_FRONT[a.status] ?? 'ativo',
     local: areas.map((ar) => ar.nome).join(', ') || 'Área não informada',
-    areas,
+    // cidade e ponto de cada área: o morador vê só os alertas da cidade dele,
+    // e o abrigo recomendado é o mais perto da área do alerta
+    areas: areas.map((ar) => ({
+      id: ar.id,
+      nome: ar.nome,
+      codigoIbge: ar.codigoIbge ?? null,
+      cidade: ar.cidade ?? null,
+      coords: coordenadas(ar.latitude, ar.longitude),
+    })),
     fonte: a.orgaoNome,
     orgaoId: a.orgaoId,
     dataEmissao: a.dataEmissao,
@@ -160,6 +170,45 @@ export function alertaComoHistorico(a) {
     areas: a.areas ?? [],
     nivel: a.nivel_severidade,
   }
+}
+
+const ORDEM_SEVERIDADE = { critico: 0, alto: 1, medio: 2, info: 3 }
+
+/**
+ * Área de referência da cidade: a área com ponto do alerta ativo mais grave
+ * (e mais recente, no empate). null quando a cidade não tem alerta ativo.
+ */
+export function areaDoAlertaMaisGrave(alertas, ibge) {
+  const ativos = alertas
+    .filter((a) => a.status === 'ativo')
+    .sort(
+      (x, y) =>
+        (ORDEM_SEVERIDADE[x.nivel_severidade] ?? 9) - (ORDEM_SEVERIDADE[y.nivel_severidade] ?? 9) ||
+        x.minutosAtras - y.minutosAtras,
+    )
+  for (const alerta of ativos) {
+    const area = alerta.areas.find((ar) => ar.codigoIbge === ibge && ar.coords)
+    if (area) return area
+  }
+  return null
+}
+
+/**
+ * Mede os abrigos a partir de um ponto (a área do alerta), reordena e marca de novo
+ * o recomendado. Sem ponto, devolve a lista como veio (medida do centro da cidade).
+ */
+export function medirAPartirDe(abrigos, area) {
+  if (!area?.coords) return abrigos
+  const medidos = abrigos
+    .filter((a) => a.coords)
+    .map((a) => ({
+      ...a,
+      distanciaKm: Math.round(distanciaKm(area.coords, a.coords) * 10) / 10,
+      referencia: area.nome,
+      recomendado: false,
+    }))
+    .sort((x, y) => x.distanciaKm - y.distanciaKm || x.nome.localeCompare(y.nome))
+  return marcarRecomendado(medidos)
 }
 
 /** Marca como recomendado o abrigo mais próximo que ainda tem vagas. */

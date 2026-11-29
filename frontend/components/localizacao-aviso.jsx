@@ -8,7 +8,9 @@ import { cn } from '@/lib/utils'
 
 const nomeCidade = (c) => (c ? `${c.nome}${c.uf ? ` (${c.uf})` : ''}` : '')
 
-function textoOrigem({ origem, cidade }) {
+function textoOrigem({ origem, cidade }, referencia) {
+  if (referencia && (origem === 'cidade-endereco' || origem === 'cidade-escolhida'))
+    return `Há alerta ativo em ${referencia}: distâncias a partir dessa área de ${nomeCidade(cidade)}.`
   switch (origem) {
     case 'cidade-endereco':
       return `Distâncias a partir do centro de ${nomeCidade(cidade)}, a cidade do seu endereço.`
@@ -38,9 +40,10 @@ export function EscolherCidade({ localizacao, rotulo }) {
 }
 
 /**
- * Diz de onde partem as distâncias (centro da cidade) e, sem cidade, pede para escolher.
+ * Diz de onde partem as distâncias (a área do alerta ativo, ou o centro da cidade)
+ * e, sem cidade, pede para escolher.
  */
-export function LocalizacaoAviso({ localizacao, className }) {
+export function LocalizacaoAviso({ localizacao, referencia, className }) {
   const { origem } = localizacao
 
   if (origem === 'pendente')
@@ -66,7 +69,7 @@ export function LocalizacaoAviso({ localizacao, className }) {
     <div className={cn('flex flex-col gap-2', className)}>
       <p className="flex items-start gap-2 text-sm text-ink2">
         <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        {textoOrigem(localizacao)}
+        {textoOrigem(localizacao, referencia)}
       </p>
       {origem === 'cidade-escolhida' && <EscolherCidade localizacao={localizacao} rotulo="Trocar de cidade" />}
     </div>

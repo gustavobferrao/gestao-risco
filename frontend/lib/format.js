@@ -11,6 +11,12 @@ export function kmDoCentro(km) {
   return `${km.toString().replace('.', ',')} km do centro`
 }
 
+/** Distância do abrigo até a área do alerta da cidade, ou até o centro quando não há alerta. */
+export function distanciaAbrigo(abrigo) {
+  if (!abrigo.referencia) return kmDoCentro(abrigo.distanciaKm)
+  return `${abrigo.distanciaKm.toString().replace('.', ',')} km de ${abrigo.referencia}`
+}
+
 export function formatarDistancia(metros) {
   if (metros < 1000) return `${metros} m`
   return `${(metros / 1000).toString().replace('.', ',')} km`

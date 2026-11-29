@@ -12,7 +12,9 @@ function cardAbrigo(abrigo, abrigosReq) {
   if (abrigo) {
     return {
       valor: `${abrigo.distanciaKm.toString().replace('.', ',')} km`,
-      legenda: `${abrigo.nome} · distância do centro da cidade`,
+      legenda: abrigo.referencia
+        ? `${abrigo.nome} · distância até ${abrigo.referencia}, área do alerta`
+        : `${abrigo.nome} · distância do centro da cidade`,
       href: googleMapsRotaUrl(abrigo),
       acao: `Como chegar até ${abrigo.nome} (abre o Google Maps em nova aba)`,
     }

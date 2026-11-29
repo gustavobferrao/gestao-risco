@@ -1,7 +1,7 @@
 import { CircleCheck, MapPin, Radio, Route, ShieldCheck } from 'lucide-react'
 import { AlertBadge } from '@/components/alert-badge'
 import { MapsRedirectButton } from '@/components/maps-redirect-button'
-import { kmDoCentro, tempoAtras } from '@/lib/format'
+import { distanciaAbrigo, tempoAtras } from '@/lib/format'
 
 export function CriticalAlertCard({ alerta, abrigo, seguro, onSeguro, onDesfazer }) {
   return (
@@ -29,7 +29,7 @@ export function CriticalAlertCard({ alerta, abrigo, seguro, onSeguro, onDesfazer
 
         {abrigo && (
           <p className="text-base font-semibold text-crit-ink">
-            Abrigo recomendado: {abrigo.nome} · {kmDoCentro(abrigo.distanciaKm)}
+            Abrigo recomendado: {abrigo.nome} · {distanciaAbrigo(abrigo)}
           </p>
         )}
 

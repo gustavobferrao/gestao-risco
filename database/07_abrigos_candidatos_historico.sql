@@ -46,7 +46,7 @@ ALTER TABLE abrigo
     ADD CONSTRAINT ck_abrigo_situacao CHECK (situacao IN ('CANDIDATO', 'ATIVO')),
     ADD CONSTRAINT ck_abrigo_tipo CHECK (tipo IN ('ABRIGO', 'ESCOLA', 'FACULDADE', 'GINASIO')),
     ADD CONSTRAINT ck_abrigo_ativo_completo CHECK (situacao = 'CANDIDATO' OR
-        (capacidade_total IS NOT NULL AND vagas_disponiveis IS NOT NULL AND telefone IS NOT NULL));
+        (capacidade_total IS NOT NULL AND vagas_disponiveis IS NOT NULL));
 
 -- ---------------------------------------------------------------------
 -- 2. LOCALIDADE: raio dos abrigos

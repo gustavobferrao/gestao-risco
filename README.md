@@ -89,7 +89,8 @@ gestao-risco/
 │   ├── 04_usuarios_teste.sql     # 3º: senhas reais para um agente e um cidadão de teste (só dev)
 │   ├── 05_endereco_cidades.sql   # 4º: cidades atendidas, endereço do usuário e consentimento (LGPD)
 │   ├── 06_somente_cidades_atendidas.sql # 5º: apaga tudo o que não é das 6 cidades atendidas
-│   └── 07_abrigos_candidatos_historico.sql # 6º: abrigos candidatos, histórico de desastres e fim do GPS
+│   ├── 07_abrigos_candidatos_historico.sql # 6º: abrigos candidatos, histórico de desastres e fim do GPS
+│   └── 08_simulacao_centro_cidades.sql # 7º: riscos, alertas e abrigos de simulação perto do centro das cidades
 │
 ├── backend/api/
 │   ├── src/main/java/br/com/gestaorisco/api/
@@ -137,11 +138,14 @@ mysql -u root -p gestao_riscos < database/04_usuarios_teste.sql
 mysql -u root -p gestao_riscos < database/05_endereco_cidades.sql
 mysql -u root -p gestao_riscos < database/06_somente_cidades_atendidas.sql
 mysql -u root -p gestao_riscos < database/07_abrigos_candidatos_historico.sql
+mysql -u root -p gestao_riscos < database/08_simulacao_centro_cidades.sql
 ```
 
 > O `06_somente_cidades_atendidas.sql` apaga, sem volta, os registros de cidades fora do escopo (Santos, Ubatuba, Franco da Rocha, Cubatão, Blumenau e Porto Alegre). Num banco que já tem dados, faça um `mysqldump` antes e rode-o uma vez só.
 >
 > O `07_abrigos_candidatos_historico.sql` também roda uma vez só: carrega 163 escolas, faculdades e ginásios públicos (OpenStreetMap) como abrigos **candidatos**, que um agente confirma na tela de Abrigos, e 183 desastres do Atlas Digital de Desastres. Ele também apaga os pontos de GPS guardados no endereço dos usuários.
+>
+> O `08_simulacao_centro_cidades.sql` monta a demonstração: uma área de risco perto do centro de cada cidade, com um alerta ativo de simulação, e os 2 locais reais mais perto dela confirmados como abrigo (capacidade simulada). Ele apaga os 6 abrigos de teste inventados e encerra os alertas de áreas fora do raio da cidade. Pode rodar de novo sem duplicar nada.
 
 > ⚠️ O primeiro script começa com `DROP DATABASE IF EXISTS gestao_riscos`: ele **apaga** o banco, se já existir. O `04_usuarios_teste.sql` é só para desenvolvimento e **não deve ser rodado em produção**.
 
