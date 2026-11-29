@@ -86,7 +86,9 @@ gestao-risco/
 ├── database/
 │   ├── Gestão_risco.sql          # 1º: cria o banco gestao_riscos, as tabelas e os dados de teste
 │   ├── 03_ajustes_mvp.sql        # 2º: ajustes do MVP (nível de risco, coordenadas, perfil do usuário…)
-│   └── 04_usuarios_teste.sql     # 3º: senhas reais para um agente e um cidadão de teste (só dev)
+│   ├── 04_usuarios_teste.sql     # 3º: senhas reais para um agente e um cidadão de teste (só dev)
+│   ├── 05_endereco_cidades.sql   # 4º: cidades atendidas, endereço do usuário e consentimento (LGPD)
+│   └── 06_somente_cidades_atendidas.sql # 5º: apaga tudo o que não é das 6 cidades atendidas
 │
 ├── backend/api/
 │   ├── src/main/java/br/com/gestaorisco/api/
@@ -131,7 +133,11 @@ Rode os scripts **nesta ordem**, num cliente MySQL (Workbench, DBeaver ou linha 
 mysql -u root -p < "database/Gestão_risco.sql"
 mysql -u root -p gestao_riscos < database/03_ajustes_mvp.sql
 mysql -u root -p gestao_riscos < database/04_usuarios_teste.sql
+mysql -u root -p gestao_riscos < database/05_endereco_cidades.sql
+mysql -u root -p gestao_riscos < database/06_somente_cidades_atendidas.sql
 ```
+
+> O `06_somente_cidades_atendidas.sql` apaga, sem volta, os registros de cidades fora do escopo (Santos, Ubatuba, Franco da Rocha, Cubatão, Blumenau e Porto Alegre). Num banco que já tem dados, faça um `mysqldump` antes e rode-o uma vez só.
 
 > ⚠️ O primeiro script começa com `DROP DATABASE IF EXISTS gestao_riscos`: ele **apaga** o banco, se já existir. O `04_usuarios_teste.sql` é só para desenvolvimento e **não deve ser rodado em produção**.
 
