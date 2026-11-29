@@ -8,13 +8,14 @@ import { HistoryList } from '@/components/agent/history-list'
 import { NewAlertModal } from '@/components/agent/new-alert-modal'
 import { ShelterList } from '@/components/agent/shelter-list'
 import { ForecastPage } from '@/components/forecast-page'
-import { alertasService } from '@/lib/api/services'
+import { abrigosService, alertasService } from '@/lib/api/services'
 import { useApi } from '@/lib/api/use-api'
 import { useAuth } from '@/lib/auth-context'
 import { TeamPage } from '@/components/agent/team-page'
+import { useCidadeDoAgente } from '@/lib/use-cidade-agente'
 import { useDetalheArea } from '@/lib/use-detalhe-area'
-// pedidos e abrigos do agente: ainda mock (pedidos exigem autenticação; abrigos não têm endpoint de listagem)
-import { abrigosAgenteIniciais, pedidosIniciais, statusPedido, tiposEvento } from '@/lib/agent-data'
+// pedidos do agente: ainda mock (a fila real fica para a fase de pedidos de ajuda)
+import { pedidosIniciais, statusPedido, tiposEvento } from '@/lib/agent-data'
 
 const INTERVALO_ATUALIZACAO_MS = 60 * 1000
 
@@ -23,11 +24,18 @@ export function AgentApp({ onLogout }) {
   const { verArea, modalArea } = useDetalheArea()
   const [view, setView] = useState('painel')
   const [pedidos, setPedidos] = useState(pedidosIniciais)
-  const [abrigos, setAbrigos] = useState(abrigosAgenteIniciais)
   const [modalAlerta, setModalAlerta] = useState(null)
   const [aviso, setAviso] = useState('')
 
   const alertasReq = useApi((signal) => alertasService.listar({}, { signal }), [])
+
+  // cidade em que o agente trabalha (a mesma da previsão) e os abrigos ativos dela
+  const cidadeAgente = useCidadeDoAgente()
+  const ibgeAgente = cidadeAgente.cidade?.codigoIbge
+  const abrigosReq = useApi(
+    (signal) => (ibgeAgente ? abrigosService.doAgente({ ibge: ibgeAgente, situacao: 'ATIVO' }, { signal }) : Promise.resolve([])),
+    [ibgeAgente],
+  )
   const recarregarAlertas = alertasReq.recarregar
   useEffect(() => {
     const id = setInterval(recarregarAlertas, INTERVALO_ATUALIZACAO_MS)
@@ -94,12 +102,6 @@ export function AgentApp({ onLogout }) {
     setEncerradosSimulados((atual) => new Set(atual).add(id))
   }
 
-  const salvarAbrigo = (abrigo) => {
-    setAbrigos((lista) =>
-      lista.some((a) => a.id === abrigo.id) ? lista.map((a) => (a.id === abrigo.id ? abrigo : a)) : [abrigo, ...lista],
-    )
-  }
-
   const abrirModal = (inicial = null) => setModalAlerta({ inicial })
 
   return (
@@ -116,7 +118,8 @@ export function AgentApp({ onLogout }) {
             alertas={alertas}
             carregandoAlertas={alertasReq.carregando && !alertasReq.dados}
             pedidos={pedidos}
-            abrigos={abrigos}
+            abrigos={abrigosReq.dados ?? []}
+            cidade={cidadeAgente.cidade}
             onAvancarPedido={avancarPedido}
             onNovoAlerta={() => abrirModal()}
             onVerAlertas={() => navegar('alertas')}
@@ -134,7 +137,7 @@ export function AgentApp({ onLogout }) {
             onVerArea={verArea}
           />
         )}
-        {view === 'abrigos' && <ShelterList abrigos={abrigos} onSalvar={salvarAbrigo} />}
+        {view === 'abrigos' && <ShelterList cidadeAgente={cidadeAgente} onAlterado={abrigosReq.recarregar} />}
         {view === 'historico' && <HistoryList alertas={alertas} onVerArea={verArea} />}
         {view === 'previsao' && <ForecastPage perfil="agente" onEmitirPreventivo={abrirModal} />}
         {view === 'equipe' && <TeamPage />}

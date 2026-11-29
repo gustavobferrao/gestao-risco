@@ -31,11 +31,9 @@ const textoOuNulo = (v) => (v && v.trim() ? v.trim() : null)
  * Endereço para a API. modo 'completo' manda CEP e rua (o código IBGE vai junto
  * só como reserva, caso o ViaCEP esteja fora); modo 'cidade' manda só o código IBGE.
  */
-export function corpoEndereco({ modo, cep, logradouro, numero, complemento, bairro, codigoIbge, gps, consentimento }) {
+export function corpoEndereco({ modo, cep, logradouro, numero, complemento, bairro, codigoIbge, consentimento }) {
   const base = {
     codigoIbge: codigoIbge || null,
-    latitude: gps?.lat ?? null,
-    longitude: gps?.lng ?? null,
     consentimento: Boolean(consentimento),
   }
   if (modo === 'cidade') return base
@@ -109,10 +107,28 @@ export const areasRiscoService = {
 }
 
 export const abrigosService = {
-  /** Abrigos mais próximos da coordenada, já ordenados por distância. */
-  async proximos({ lat, lng, limite }, { signal } = {}) {
-    const dados = await api('/api/abrigos/proximos', { params: { lat, lng, limite }, signal })
+  /**
+   * Abrigos ativos da cidade, do mais perto ao mais longe do centro dela.
+   * O primeiro com vaga vem marcado como recomendado.
+   */
+  async daCidade({ ibge, limite }, { signal } = {}) {
+    const dados = await api('/api/abrigos', { params: { ibge, limite }, signal })
     return marcarRecomendado(dados.map(adaptarAbrigo))
+  },
+
+  /** Para o agente: situacao 'ATIVO' ou 'CANDIDATO' (escolas, faculdades e ginásios a confirmar). */
+  async doAgente({ ibge, situacao, limite = 500 }, { signal } = {}) {
+    const dados = await api('/api/abrigos', { params: { ibge, situacao, limite }, signal })
+    return dados.map(adaptarAbrigo)
+  },
+
+  /** Agente confirma um candidato ou atualiza capacidade, vagas e telefone. */
+  async salvarOperacao(id, { capacidade, vagas, telefone }) {
+    const dados = await api(`/api/abrigos/${id}/operacao`, {
+      metodo: 'PUT',
+      corpo: { capacidadeTotal: capacidade, vagasDisponiveis: vagas, telefone: soDigitos(telefone) },
+    })
+    return adaptarAbrigo(dados)
   },
 }
 
@@ -124,6 +140,11 @@ export const localidadesService = {
   /** Só as cidades cobertas pelo SafeZone, com código IBGE e ponto da sede. */
   atendidas({ signal } = {}) {
     return api('/api/localidades', { params: { atendidas: true }, signal })
+  },
+
+  /** Desastres já registrados na cidade (Atlas Digital de Desastres): totais, por ano, por tipo e os maiores. */
+  historico(ibge, { signal } = {}) {
+    return api(`/api/localidades/${ibge}/historico`, { signal })
   },
 }
 

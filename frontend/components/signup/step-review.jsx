@@ -55,10 +55,7 @@ export function StepReview({ form, onEditar }) {
         titulo="Endereço"
         passo={2}
         onEditar={onEditar}
-        linhas={[
-          ['Onde você mora', resumoEndereco(d.endereco) ?? 'Vai informar depois'],
-          ...(d.endereco.gps ? [['Localização do aparelho', 'Registrada']] : []),
-        ]}
+        linhas={[['Onde você mora', resumoEndereco(d.endereco) ?? 'Vai informar depois']]}
       />
       <div>
         <label

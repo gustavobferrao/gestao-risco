@@ -1,10 +1,6 @@
 package br.com.gestaorisco.api.dto.request;
 
-import java.math.BigDecimal;
-
 import jakarta.validation.constraints.AssertTrue;
-import jakarta.validation.constraints.DecimalMax;
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -12,7 +8,7 @@ import jakarta.validation.constraints.Size;
  * Onde o usuário mora. Duas formas:
  * - endereço completo: cep (+ logradouro e bairro, que o ViaCEP pode completar);
  * - só a cidade: codigoIbge, sem cep.
- * A coordenada é opcional e vem do GPS do aparelho (latitude e longitude juntas).
+ * Não guarda coordenada: as distâncias partem do centro da cidade (fase 3).
  */
 public record EnderecoRequest(
 
@@ -34,14 +30,6 @@ public record EnderecoRequest(
         /* Obrigatório quando não há CEP; com CEP, o código vem do ViaCEP. */
         @Pattern(regexp = "\\d{7}", message = "Código IBGE deve conter 7 dígitos")
         String codigoIbge,
-
-        @DecimalMin(value = "-90.0", message = "Latitude fora da faixa")
-        @DecimalMax(value = "90.0", message = "Latitude fora da faixa")
-        BigDecimal latitude,
-
-        @DecimalMin(value = "-180.0", message = "Longitude fora da faixa")
-        @DecimalMax(value = "180.0", message = "Longitude fora da faixa")
-        BigDecimal longitude,
 
         /* LGPD: sem o aceite, o endereço não é gravado. */
         @AssertTrue(message = "Autorize o uso do endereço para salvar")

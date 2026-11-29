@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { CircleAlert, CircleCheck, Info, LoaderCircle, LocateFixed, X } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { CircleAlert, CircleCheck, Info, LoaderCircle } from 'lucide-react'
 import { SelectField } from '@/components/agent/fields'
 import { Segmented } from '@/components/form-controls'
 import { FloatingField } from '@/components/signup/floating-field'
@@ -25,7 +25,6 @@ export const ENDERECO_INICIAL = {
   codigoIbge: '',
   cidade: '',
   uf: '',
-  gps: null,
   consentimento: false,
   cepStatus: 'ocioso',
 }
@@ -33,7 +32,6 @@ export const ENDERECO_INICIAL = {
 /** Resposta da API (EnderecoUsuarioResponse) -> estado do formulário. */
 export function enderecoParaForm(e) {
   if (!e) return ENDERECO_INICIAL
-  const temGps = e.origemCoordenada === 'GPS' && e.latitude != null
   return {
     ...ENDERECO_INICIAL,
     modo: e.cep ? 'completo' : 'cidade',
@@ -45,7 +43,6 @@ export function enderecoParaForm(e) {
     codigoIbge: e.codigoIbge ?? '',
     cidade: e.cidade ?? '',
     uf: e.uf ?? '',
-    gps: temGps ? { lat: Number(e.latitude), lng: Number(e.longitude) } : null,
     consentimento: true, // quem já tem endereço salvo já aceitou
     cepStatus: e.cep ? 'ok' : 'ocioso',
   }
@@ -116,8 +113,6 @@ function StatusCep({ valor, atendidas }) {
 export function CamposEndereco({ id = 'endereco', valor, onChange, erros = {}, permitirDepois = false }) {
   const atendidasReq = useApi((signal) => localidadesService.atendidas({ signal }), [])
   const atendidas = atendidasReq.dados ?? []
-  const [gpsErro, setGpsErro] = useState('')
-  const [buscandoGps, setBuscandoGps] = useState(false)
 
   // busca o CEP quando ele fica completo; a resposta de um CEP antigo é descartada
   const cepDigitos = onlyDigits(valor.cep)
@@ -169,26 +164,6 @@ export function CamposEndereco({ id = 'endereco', valor, onChange, erros = {}, p
     } else onChange({ cep })
   }
 
-  const usarGps = () => {
-    if (!('geolocation' in navigator)) {
-      setGpsErro('Este aparelho não informa a localização.')
-      return
-    }
-    setBuscandoGps(true)
-    setGpsErro('')
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setBuscandoGps(false)
-        onChange({ gps: { lat: pos.coords.latitude, lng: pos.coords.longitude } })
-      },
-      () => {
-        setBuscandoGps(false)
-        setGpsErro('Não conseguimos a localização. Verifique a permissão do navegador.')
-      },
-      { timeout: 10000, enableHighAccuracy: true },
-    )
-  }
-
   const campo = (nome, extras = {}) => ({
     id: `${id}-${nome}`,
     value: valor[nome],
@@ -210,9 +185,8 @@ export function CamposEndereco({ id = 'endereco', valor, onChange, erros = {}, p
       {valor.modo === 'depois' && (
         <p className="flex items-start gap-2 rounded-xl border-l-4 border-high bg-high-soft p-3 text-base font-medium text-high-ink">
           <Info className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-          Sem endereço, o SafeZone só sabe onde você está quando a localização do aparelho estiver ligada. Com ele,
-          você recebe avisos e abrigos perto de casa mesmo com o GPS desligado. Você pode cadastrar depois em
-          Preferências.
+          Sem endereço, o SafeZone pergunta a sua cidade em cada aparelho. Com ele, avisos, previsão e abrigos já
+          abrem na sua cidade. Você pode cadastrar depois em Preferências.
         </p>
       )}
 
@@ -257,37 +231,6 @@ export function CamposEndereco({ id = 'endereco', valor, onChange, erros = {}, p
 
       {valor.modo !== 'depois' && (
         <>
-          <div className="flex flex-col gap-2 rounded-xl border-2 border-line p-3">
-            {valor.gps ? (
-              <p className="flex items-center justify-between gap-2 text-base font-bold text-safe-ink">
-                <span className="flex items-center gap-2">
-                  <CircleCheck className="size-5 shrink-0" aria-hidden="true" />
-                  Localização do aparelho registrada para este endereço.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onChange({ gps: null })}
-                  className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-bold text-ink underline underline-offset-4"
-                >
-                  <X className="size-4" aria-hidden="true" />
-                  Remover
-                </button>
-              </p>
-            ) : (
-              <button
-                type="button"
-                onClick={usarGps}
-                disabled={buscandoGps}
-                className="flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-brand px-4 text-base font-bold text-ink hover:bg-brand-soft disabled:opacity-60"
-              >
-                <LocateFixed className="size-5" aria-hidden="true" />
-                {buscandoGps ? 'Obtendo localização…' : 'Estou em casa: usar a localização do aparelho'}
-              </button>
-            )}
-            <p className="text-sm text-ink2">Opcional. Deixa as distâncias até os abrigos mais precisas.</p>
-            {gpsErro && <p role="alert" className="text-sm font-semibold text-crit-ink">{gpsErro}</p>}
-          </div>
-
           <div>
             <label
               htmlFor={`${id}-consentimento`}

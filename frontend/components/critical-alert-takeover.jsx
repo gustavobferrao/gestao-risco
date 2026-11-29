@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { MapPin, OctagonAlert, Route, ShieldCheck } from 'lucide-react'
 import { MapsRedirectButton } from '@/components/maps-redirect-button'
+import { distanciaAbrigo } from '@/lib/format'
 import { usePrefs } from '@/lib/prefs-context'
 
 export function CriticalAlertTakeover({ alerta, abrigo, onRota, onSeguro, onFechar }) {
@@ -63,7 +64,7 @@ export function CriticalAlertTakeover({ alerta, abrigo, onRota, onSeguro, onFech
 
         {abrigo && (
           <p className="rounded-xl bg-black/25 px-4 py-3 text-lg font-semibold">
-            {abrigo.nome} · {abrigo.distanciaKm.toString().replace('.', ',')} km · {abrigo.tempoMin} min
+            {abrigo.nome} · {distanciaAbrigo(abrigo)}
           </p>
         )}
 

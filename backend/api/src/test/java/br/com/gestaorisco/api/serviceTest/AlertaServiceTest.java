@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -28,6 +29,7 @@ import br.com.gestaorisco.api.exception.RecursoNaoEncontradoException;
 import br.com.gestaorisco.api.exception.RegraNegocioException;
 import br.com.gestaorisco.api.model.Alerta;
 import br.com.gestaorisco.api.model.AreaRisco;
+import br.com.gestaorisco.api.model.Localidade;
 import br.com.gestaorisco.api.model.OrgaoResponsavel;
 import br.com.gestaorisco.api.model.Usuario;
 import br.com.gestaorisco.api.model.enums.Perfil;
@@ -165,6 +167,29 @@ class AlertaServiceTest {
 
         assertThat(resp.areas()).extracting(AlertaResponse.AreaAfetada::nome)
             .containsExactly("Alto A", "Morro B", "Vila C");
+    }
+
+    // cada área afetada vem com a cidade e o ponto, para o app filtrar por cidade e medir até os abrigos
+    @Test
+    void emitir_responseTrazCidadeEPontoDaArea(){
+        Localidade petropolis = new Localidade();
+        petropolis.setNome("Petrópolis");
+        petropolis.setCodigoIbge("3303906");
+        AreaRisco alto = area(4, "Alto da Serra");
+        alto.setLocalidade(petropolis);
+        alto.setLatitude(new BigDecimal("-22.512000"));
+        alto.setLongitude(new BigDecimal("-43.168000"));
+        var req = new AlertaRequest("Deslizamento", Severidade.CRITICO, Set.of(4));
+        when(usuarioService.exigirAgente(1)).thenReturn(agente(orgao(3)));
+        when(areaRiscoRepository.findAllById(Set.of(4))).thenReturn(List.of(alto));
+        saveDevolveArgumento();
+
+        AlertaResponse.AreaAfetada area = service.emitir(req, 1).areas().getFirst();
+
+        assertThat(area.codigoIbge()).isEqualTo("3303906");
+        assertThat(area.cidade()).isEqualTo("Petrópolis");
+        assertThat(area.latitude()).isEqualByComparingTo("-22.512");
+        assertThat(area.longitude()).isEqualByComparingTo("-43.168");
     }
 
     // áreas inexistentes lançam regra de negócio listando os ids faltantes em ordem e nada é salvo

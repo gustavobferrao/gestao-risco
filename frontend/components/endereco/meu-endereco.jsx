@@ -118,17 +118,11 @@ export function MeuEndereco({ enderecoReq }) {
       {endereco ? (
         <p className="flex items-start gap-2 text-base font-semibold">
           <MapPin className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-          <span>
-            {resumo}
-            {endereco.origemCoordenada === 'GPS' && (
-              <span className="block text-sm font-normal text-ink2">Com a localização do aparelho registrada.</span>
-            )}
-          </span>
+          <span>{resumo}</span>
         </p>
       ) : (
         <p className="text-base text-ink2">
-          Você ainda não informou onde mora. Com o endereço, avisamos sobre riscos e indicamos abrigos perto de casa
-          mesmo com a localização do aparelho desligada.
+          Você ainda não informou onde mora. Com o endereço, avisos, previsão e abrigos já abrem na sua cidade.
         </p>
       )}
 

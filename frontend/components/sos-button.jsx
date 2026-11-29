@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { CircleAlert, CircleCheck, Hand, MapPin, Siren, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePrefs } from '@/lib/prefs-context'
-import { chamadoInicial, petsVazio } from '@/lib/mock-data'
+import { petsVazio } from '@/lib/mock-data'
+import { areasRiscoService } from '@/lib/api/services'
+import { useApi } from '@/lib/api/use-api'
 import { PetToggleFields } from '@/components/pet-toggle-fields'
 import { SOSQuickMenu, tiposSOS } from '@/components/sos-quick-menu'
 
@@ -78,9 +80,24 @@ function HoldToConfirmButton({ onConfirm, children }) {
   )
 }
 
-function SOSDialog({ tipo, onTrocarTipo, onClose, onSubmit }) {
+// Sem GPS: o morador escolhe a área de risco da cidade dele (ou "outro lugar").
+function useAreasDaCidade(cidade) {
+  const req = useApi((signal) => areasRiscoService.listar({}, { signal }), [])
+  const areas = (req.dados ?? []).filter((a) => cidade && a.localidade === cidade.nome)
+  return { areas, carregando: req.carregando && !req.dados }
+}
+
+function SOSDialog({ tipo, cidade, onTrocarTipo, onClose, onSubmit }) {
   const { t } = usePrefs()
   const info = tiposSOS[tipo]
+  const { areas, carregando } = useAreasDaCidade(cidade)
+  const [areaId, setAreaId] = useState('outro')
+  const area = areas.find((a) => String(a.id) === areaId)
+  const localizacao = !cidade
+    ? t('sos.areaNoCity')
+    : area
+      ? `${area.nome}, ${cidade.nome}`
+      : `${t('sos.areaOther')} ${cidade.nome}`
   const [descricao, setDescricao] = useState(info.descricao)
   const [pets, setPets] = useState(petsVazio)
   const [confirmou, setConfirmou] = useState(false)
@@ -103,7 +120,7 @@ function SOSDialog({ tipo, onTrocarTipo, onClose, onSubmit }) {
   function enviar() {
     setTentou(true)
     if (!descricao.trim() || !confirmou) return
-    onSubmit({ tipo, descricao: descricao.trim(), localizacao: chamadoInicial.localizacao, pets: pets.ativo ? pets : null })
+    onSubmit({ tipo, descricao: descricao.trim(), localizacao, areaId: area?.id ?? null, pets: pets.ativo ? pets : null })
   }
 
   return (
@@ -190,11 +207,39 @@ function SOSDialog({ tipo, onTrocarTipo, onClose, onSubmit }) {
           {tipo !== 'seguro' && <PetToggleFields id="sos-pets" value={pets} onChange={setPets} />}
 
           <div>
-            <p className="mb-1.5 text-base font-bold">{t('sos.locationLabel')}</p>
-            <p className="flex items-center gap-3 rounded-xl border-2 border-line bg-bg p-3 text-base font-semibold">
-              <MapPin className="size-6 shrink-0 text-info" aria-hidden="true" />
-              {chamadoInicial.localizacao}
-            </p>
+            <label htmlFor="sos-area" className="mb-1.5 block text-base font-bold">
+              {t('sos.locationLabel')}
+            </label>
+            {cidade ? (
+              <>
+                <p id="sos-area-dica" className="mb-2 text-sm text-ink2">
+                  {t('sos.areaHint')}
+                </p>
+                <div className="relative">
+                  <MapPin className="pointer-events-none absolute left-3 top-1/2 size-6 -translate-y-1/2 text-info" aria-hidden="true" />
+                  <select
+                    id="sos-area"
+                    aria-describedby="sos-area-dica"
+                    value={areaId}
+                    onChange={(e) => setAreaId(e.target.value)}
+                    disabled={carregando}
+                    className="h-14 w-full rounded-xl border-2 border-line-strong bg-bg pl-12 pr-4 text-base font-semibold text-ink"
+                  >
+                    {areas.map((a) => (
+                      <option key={a.id} value={String(a.id)}>
+                        {a.nome}
+                      </option>
+                    ))}
+                    <option value="outro">{`${t('sos.areaOther')} ${cidade.nome}`}</option>
+                  </select>
+                </div>
+              </>
+            ) : (
+              <p className="flex items-center gap-3 rounded-xl border-2 border-line bg-bg p-3 text-base font-semibold">
+                <MapPin className="size-6 shrink-0 text-info" aria-hidden="true" />
+                {localizacao}
+              </p>
+            )}
             <label
               htmlFor="sos-confirma"
               className={cn(
@@ -284,7 +329,7 @@ function SOSToast({ toast, onFechar, onVerChamado }) {
   )
 }
 
-export function SOSButton({ onSubmit, onVerChamado, pedidosAtivos = 0 }) {
+export function SOSButton({ onSubmit, onVerChamado, pedidosAtivos = 0, cidade = null }) {
   const { t } = usePrefs()
   const [menuAberto, setMenuAberto] = useState(false)
   const [tipo, setTipo] = useState(null)
@@ -353,7 +398,7 @@ export function SOSButton({ onSubmit, onVerChamado, pedidosAtivos = 0 }) {
         />
       )}
 
-      {tipo && <SOSDialog key="sos" tipo={tipo} onTrocarTipo={setTipo} onClose={fecharDialogo} onSubmit={enviar} />}
+      {tipo && <SOSDialog key="sos" tipo={tipo} cidade={cidade} onTrocarTipo={setTipo} onClose={fecharDialogo} onSubmit={enviar} />}
 
       {toast && <SOSToast toast={toast} onFechar={fecharToast} onVerChamado={onVerChamado} />}
     </>

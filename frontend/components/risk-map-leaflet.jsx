@@ -7,6 +7,8 @@ import 'leaflet/dist/leaflet.css'
 import { useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import { googleMapsRotaUrl } from '@/lib/maps'
+import { distanciaAbrigo } from '@/lib/format'
+import { distanciaKm } from '@/lib/geo'
 import { CENTRO_INICIAL_MAPA } from '@/lib/use-localizacao'
 
 const TILES_URL = process.env.NEXT_PUBLIC_MAP_TILES_URL ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -42,14 +44,6 @@ function useCoresTema() {
     return () => observador.disconnect()
   }, [])
   return cores
-}
-
-function distanciaKm(a, b) {
-  const rad = (g) => (g * Math.PI) / 180
-  const dLat = rad(b.lat - a.lat)
-  const dLng = rad(b.lng - a.lng)
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2
-  return 2 * 6371 * Math.asin(Math.sqrt(h))
 }
 
 const paraLatLng = (c) => [c.lat, c.lng]
@@ -157,7 +151,7 @@ export default function RiskMapLeaflet({ zonas, abrigos, posicao, pontosEnquadra
               {a.endereco}
               <br />
               {a.vagas_disponiveis > 0 ? `${a.vagas_disponiveis} vagas` : 'Lotado'} ·{' '}
-              {a.distanciaKm.toString().replace('.', ',')} km
+              {distanciaAbrigo(a)}
               <br />
               <a href={googleMapsRotaUrl(a)} target="_blank" rel="noopener noreferrer">
                 Como chegar (Google Maps)
@@ -173,7 +167,7 @@ export default function RiskMapLeaflet({ zonas, abrigos, posicao, pontosEnquadra
           pathOptions={{ color: cores.borda, fillColor: cores.voce, fillOpacity: 1, weight: 3 }}
         >
           <Tooltip direction="top" offset={[0, -8]} permanent>
-            Você
+            Centro da cidade
           </Tooltip>
         </CircleMarker>
       )}
