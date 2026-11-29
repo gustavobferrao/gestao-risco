@@ -20,7 +20,6 @@ import br.com.gestaorisco.api.model.EnderecoUsuario;
 import br.com.gestaorisco.api.model.Localidade;
 import br.com.gestaorisco.api.model.Usuario;
 import br.com.gestaorisco.api.model.enums.FinalidadeConsentimento;
-import br.com.gestaorisco.api.model.enums.OrigemCoordenada;
 import br.com.gestaorisco.api.repository.ConsentimentoRepository;
 import br.com.gestaorisco.api.repository.EnderecoUsuarioRepository;
 import br.com.gestaorisco.api.repository.LocalidadeRepository;
@@ -72,8 +71,6 @@ public class EnderecoUsuarioService {
     public EnderecoUsuarioResponse salvar(Usuario usuario, EnderecoRequest req) {
         if (!req.consentimento())
             throw new RegraNegocioException("Autorize o uso do endereço para salvar.");
-        if ((req.latitude() == null) != (req.longitude() == null))
-            throw new RegraNegocioException("Informe latitude e longitude juntas.");
 
         EnderecoUsuario endereco = enderecoRepository.findByUsuarioId(usuario.getId())
             .orElseGet(EnderecoUsuario::new);
@@ -85,16 +82,10 @@ public class EnderecoUsuarioService {
             preencherEnderecoCompleto(endereco, req);
         }
 
-        if (req.latitude() != null) {
-            endereco.setLatitude(req.latitude());
-            endereco.setLongitude(req.longitude());
-            endereco.setOrigemCoordenada(OrigemCoordenada.GPS);
-        } else {
-            // endereço mudou e não veio ponto novo: o ponto antigo não vale mais
-            endereco.setLatitude(null);
-            endereco.setLongitude(null);
-            endereco.setOrigemCoordenada(null);
-        }
+        // sem ponto do usuário: as distâncias partem do centro da cidade
+        endereco.setLatitude(null);
+        endereco.setLongitude(null);
+        endereco.setOrigemCoordenada(null);
 
         EnderecoUsuario salvo = enderecoRepository.save(endereco);
         registrarConsentimento(usuario);

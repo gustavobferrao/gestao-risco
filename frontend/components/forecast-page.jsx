@@ -1,15 +1,16 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import { CalendarClock, Info, MapPin, Megaphone, MessageCircleQuestion, TriangleAlert } from 'lucide-react'
 import { SelectField } from '@/components/agent/fields'
 import { Carregando, ErroApi } from '@/components/api-state'
 import { ForecastDayCard } from '@/components/forecast-day-card'
 import { ElNinoContextCard } from '@/components/el-nino-context-card'
 import { EscolherCidade } from '@/components/localizacao-aviso'
-import { localidadesService, previsaoService } from '@/lib/api/services'
+import { HistoricoCidade } from '@/components/historico-cidade'
+import { previsaoService } from '@/lib/api/services'
 import { fenomenoClimatico } from '@/lib/mock-data'
 import { useApi } from '@/lib/api/use-api'
+import { useCidadeDoAgente } from '@/lib/use-cidade-agente'
 import {
   alertaPreventivoDoAviso,
   avisosDoDia,
@@ -24,36 +25,7 @@ import {
 import { severidades } from '@/lib/severity'
 import { cn } from '@/lib/utils'
 
-const CHAVE_CIDADE_AGENTE = 'safezone.agente.cidadePrevisao'
 const nomeCidade = (c) => `${c.nome ?? c.cidade} (${c.uf})`
-
-/** O agente não tem endereço: escolhe a cidade da previsão (fica guardada no navegador). */
-function useCidadeDoAgente(ativo) {
-  const req = useApi((signal) => (ativo ? localidadesService.atendidas({ signal }) : Promise.resolve([])), [ativo])
-  const [ibge, setIbge] = useState(null)
-
-  useEffect(() => {
-    try {
-      setIbge(localStorage.getItem(CHAVE_CIDADE_AGENTE))
-    } catch {
-      // sem armazenamento: usa a cidade padrão
-    }
-  }, [])
-
-  const cidades = req.dados ?? []
-  const padrao = cidades.find((c) => c.codigoIbge === '3303906') ?? cidades[0] // Petrópolis, a cidade piloto
-  const atual = cidades.find((c) => c.codigoIbge === ibge) ?? padrao ?? null
-
-  const escolher = (codigo) => {
-    setIbge(codigo)
-    try {
-      localStorage.setItem(CHAVE_CIDADE_AGENTE, codigo)
-    } catch {
-      // vale só nesta visita
-    }
-  }
-  return { req, cidades, cidade: atual && { nome: atual.nome, uf: atual.uf, codigoIbge: atual.codigoIbge }, escolher }
-}
 
 function FaixaAviso({ aviso }) {
   const sev = severidades[aviso.nivel] ?? severidades.info
@@ -227,7 +199,7 @@ function Previsao({ cidade, agente, onEmitirPreventivo }) {
 
 /**
  * Aba "Previsão do tempo": previsão de 5 dias e avisos do INMET para a cidade do usuário
- * (morador: a da localização; agente: a escolhida na tela).
+ * (morador: a do endereço ou a escolhida; agente: a escolhida na tela), e o histórico de desastres dela.
  */
 export function ForecastPage({ perfil = 'morador', localizacao, onEmitirPreventivo }) {
   const agente = perfil === 'agente'
@@ -256,7 +228,7 @@ export function ForecastPage({ perfil = 'morador', localizacao, onEmitirPreventi
             className="max-w-sm"
           />
         )}
-        {/* sem endereço nem cidade escolhida (por exemplo, só com GPS): a previsão precisa da cidade */}
+        {/* sem endereço nem cidade escolhida: a previsão precisa da cidade */}
         {!agente && localizacao && !cidade && localizacao.origem !== 'pendente' && (
           <EscolherCidade localizacao={localizacao} rotulo="Escolha a cidade da previsão" />
         )}
@@ -267,6 +239,7 @@ export function ForecastPage({ perfil = 'morador', localizacao, onEmitirPreventi
 
       {agente && doAgente.req.erro && <ErroApi erro={doAgente.req.erro} onTentarNovamente={doAgente.req.recarregar} />}
       {cidade?.codigoIbge && <Previsao cidade={cidade} agente={agente} onEmitirPreventivo={onEmitirPreventivo} />}
+      {cidade?.codigoIbge && <HistoricoCidade ibge={cidade.codigoIbge} />}
     </div>
   )
 }

@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { Clock, Footprints, Users } from 'lucide-react'
+import { Footprints, Users } from 'lucide-react'
 import { Carregando, ErroApi } from '@/components/api-state'
 import { MapsRedirectButton } from '@/components/maps-redirect-button'
 import { LocalizacaoAviso } from '@/components/localizacao-aviso'
 import { RiskMap } from '@/components/risk-map'
+import { kmDoCentro } from '@/lib/format'
 import { PetFilter, PetVagas, ShelterPetBadge } from '@/components/shelter-pet-badge'
 
 function ListaAbrigos({ abrigos }) {
@@ -34,11 +35,7 @@ function ListaAbrigos({ abrigos }) {
             <p className="text-sm text-ink2">{a.endereco}</p>
             <p className="flex items-center gap-2 text-base">
               <Footprints className="size-5 shrink-0" aria-hidden="true" />
-              {a.distanciaKm.toString().replace('.', ',')} km
-            </p>
-            <p className="flex items-center gap-2 text-base">
-              <Clock className="size-5 shrink-0" aria-hidden="true" />
-              {a.tempoMin} min a pé
+              {kmDoCentro(a.distanciaKm)}
             </p>
             <p className="flex items-center gap-2 text-base">
               <Users className="size-5 shrink-0" aria-hidden="true" />
@@ -61,9 +58,11 @@ export function MapPage({ abrigos, abrigosReq, localizacao, onVerArea }) {
 
   let conteudo
   if (abrigosReq.carregando && !abrigosReq.dados) {
-    conteudo = <Carregando texto="Buscando abrigos próximos…" className="mt-4" />
+    conteudo = <Carregando texto="Buscando abrigos da cidade…" className="mt-4" />
   } else if (visiveis.length === 0 && !abrigosReq.erro) {
-    conteudo = <p className="mt-4 rounded-xl bg-bg p-4 text-base font-semibold text-ink2">Nenhum abrigo encontrado.</p>
+    conteudo = <p className="mt-4 rounded-xl bg-bg p-4 text-base font-semibold text-ink2">{localizacao.cidade
+          ? `Ainda não há abrigo confirmado em ${localizacao.cidade.nome}. Em caso de emergência, ligue 199 (Defesa Civil).`
+          : 'Nenhum abrigo encontrado.'}</p>
   } else {
     conteudo = <ListaAbrigos abrigos={visiveis} />
   }
@@ -72,7 +71,9 @@ export function MapPage({ abrigos, abrigosReq, localizacao, onVerArea }) {
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="text-3xl font-extrabold">Mapa de riscos</h1>
-        <p className="text-base text-ink2">Zonas de risco, abrigos e a sua posição.</p>
+        <p className="text-base text-ink2">
+          {localizacao.cidade ? `Zonas de risco e abrigos de ${localizacao.cidade.nome}.` : 'Zonas de risco e abrigos.'}
+        </p>
       </div>
 
       <RiskMap
@@ -87,7 +88,7 @@ export function MapPage({ abrigos, abrigosReq, localizacao, onVerArea }) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 id="titulo-abrigos" className="text-2xl font-extrabold">
-              Abrigos próximos
+              Abrigos da cidade
             </h2>
             <LocalizacaoAviso localizacao={localizacao} className="mt-1" />
           </div>

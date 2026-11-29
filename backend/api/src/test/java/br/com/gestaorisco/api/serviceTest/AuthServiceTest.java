@@ -112,7 +112,7 @@ class AuthServiceTest {
             return u;
         });
         EnderecoRequest endereco = new EnderecoRequest("25620003", "Rua do Imperador", "100", null, "Centro",
-            null, null, null, true);
+            null, true);
         CadastroRequest req = new CadastroRequest("Maria", "52998224725", "11987654321",
             "maria@email.com", "senhaForte123", endereco);
 

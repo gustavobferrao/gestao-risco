@@ -11,10 +11,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import br.com.gestaorisco.api.dto.response.AbrigoProximoResponse;
+import br.com.gestaorisco.api.model.enums.SituacaoAbrigo;
+import br.com.gestaorisco.api.model.enums.TipoAbrigo;
 import br.com.gestaorisco.api.service.AbrigoService;
 
 @WebMvcTest(AbrigoController.class)
@@ -25,7 +28,8 @@ class AbrigoControllerTest {
 
     private static final AbrigoProximoResponse ABRIGO = new AbrigoProximoResponse(
             2, "Ginásio Municipal", "(11) 3333-0000", "Rua das Flores, 100", "Centro", "01000-000",
-            200, 45, new BigDecimal("-23.550500"), new BigDecimal("-46.633300"), 1.2);
+            200, 45, new BigDecimal("-23.550500"), new BigDecimal("-46.633300"), 1.2,
+            SituacaoAbrigo.ATIVO, TipoAbrigo.ABRIGO, null);
 
     // 1) caminho feliz: coordenadas repassadas e limite ausente chega como null
     @Test
@@ -76,6 +80,50 @@ class AbrigoControllerTest {
         assertThat(mvc.get().uri("/api/abrigos/proximos?lat=-23.55&lng=abc"))
             .hasStatus(HttpStatus.BAD_REQUEST);
 
+        verifyNoInteractions(abrigoService);
+    }
+
+    // ===================== GET /api/abrigos?ibge= =====================
+
+    @Test
+    void daCidade_repassaIbgeSituacaoELimite() {
+        when(abrigoService.daCidade("3303906", SituacaoAbrigo.CANDIDATO, 50)).thenReturn(List.of(ABRIGO));
+
+        assertThat(mvc.get().uri("/api/abrigos?ibge=3303906&situacao=CANDIDATO&limite=50"))
+            .hasStatus(HttpStatus.OK)
+            .bodyJson().extractingPath("$[0].situacao").isEqualTo("ATIVO");
+    }
+
+    @Test
+    void daCidade_ibgeInvalido_retorna400() {
+        assertThat(mvc.get().uri("/api/abrigos?ibge=123")).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void daCidade_situacaoInvalida_retorna400() {
+        assertThat(mvc.get().uri("/api/abrigos?ibge=3303906&situacao=XYZ")).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    // ===================== PUT /api/abrigos/{id}/operacao =====================
+
+    @Test
+    void salvarOperacao_valido_retorna200() {
+        when(abrigoService.salvarOperacao(eq(2), any(), eq(10))).thenReturn(ABRIGO);
+
+        assertThat(mvc.put().uri("/api/abrigos/2/operacao")
+                .header("X-Usuario-Id", "10")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"capacidadeTotal\":200,\"vagasDisponiveis\":45,\"telefone\":\"1133330000\"}"))
+            .hasStatus(HttpStatus.OK);
+    }
+
+    @Test
+    void salvarOperacao_telefoneInvalido_retorna400() {
+        assertThat(mvc.put().uri("/api/abrigos/2/operacao")
+                .header("X-Usuario-Id", "10")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"capacidadeTotal\":200,\"vagasDisponiveis\":45,\"telefone\":\"123\"}"))
+            .hasStatus(HttpStatus.BAD_REQUEST);
         verifyNoInteractions(abrigoService);
     }
 }

@@ -1,76 +1,78 @@
 'use client'
 
 import { useState } from 'react'
-import { Save } from 'lucide-react'
+import { MapPin, Save } from 'lucide-react'
 import { Modal } from '@/components/agent/modal'
 import { TextField } from '@/components/agent/fields'
-import { Switch } from '@/components/form-controls'
+import { abrigosService } from '@/lib/api/services'
+import { maskTelefone, onlyDigits } from '@/lib/masks'
 
-export function ShelterFormModal({ abrigo, onSalvar, onFechar }) {
-  const editando = Boolean(abrigo)
-  const [nome, setNome] = useState(abrigo?.nome ?? '')
-  const [endereco, setEndereco] = useState(abrigo?.endereco ?? '')
-  const [capacidade, setCapacidade] = useState(abrigo ? String(abrigo.capacidade) : '')
-  const [vagas, setVagas] = useState(abrigo ? String(abrigo.vagas) : '')
-  const [telefone, setTelefone] = useState(abrigo?.telefone ?? '')
-  const [aceitaPets, setAceitaPets] = useState(abrigo?.aceitaPets ?? false)
-  const [capacidadePets, setCapacidadePets] = useState(abrigo?.aceitaPets ? String(abrigo.capacidadePets ?? '') : '')
+/**
+ * Confirma um candidato (escola, faculdade, ginásio) como abrigo ou atualiza um abrigo ativo.
+ * Nome e endereço vêm da fonte (OpenStreetMap) e não mudam aqui.
+ */
+export function ShelterFormModal({ abrigo, onSalvo, onFechar }) {
+  const confirmando = abrigo.situacao === 'CANDIDATO'
+  const [capacidade, setCapacidade] = useState(abrigo.capacidade != null ? String(abrigo.capacidade) : '')
+  const [vagas, setVagas] = useState(abrigo.vagas_disponiveis != null ? String(abrigo.vagas_disponiveis) : '')
+  const [telefone, setTelefone] = useState(abrigo.telefone ? maskTelefone(abrigo.telefone) : '')
   const [tentou, setTentou] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [erroApi, setErroApi] = useState('')
 
   const cap = Number(capacidade)
   const vag = Number(vagas)
-  const capPets = Number(capacidadePets)
+  const digitosTelefone = onlyDigits(telefone).length
 
   const erros = {
-    nome: nome.trim().length < 3 ? 'Informe o nome do abrigo.' : undefined,
-    endereco: endereco.trim().length < 5 ? 'Informe o endereço do abrigo.' : undefined,
-    capacidade: !Number.isInteger(cap) || cap < 1 ? 'Informe uma capacidade maior que zero.' : undefined,
+    capacidade: capacidade === '' || !Number.isInteger(cap) || cap < 1 ? 'Informe quantas pessoas o local acolhe.' : undefined,
     vagas:
       vagas === '' || !Number.isInteger(vag) || vag < 0
-        ? 'Informe o número de vagas disponíveis.'
+        ? 'Informe quantas vagas estão livres agora.'
         : cap >= 1 && vag > cap
           ? 'As vagas não podem ser maiores que a capacidade.'
           : undefined,
-    capacidadePets:
-      aceitaPets && (capacidadePets === '' || !Number.isInteger(capPets) || capPets < 1)
-        ? 'Informe quantos pets o abrigo comporta.'
-        : undefined,
+    telefone: digitosTelefone < 10 || digitosTelefone > 15 ? 'Informe o telefone com DDD.' : undefined,
   }
   const temErro = Object.values(erros).some(Boolean)
 
-  const enviar = (e) => {
+  const enviar = async (e) => {
     e.preventDefault()
     if (temErro) {
       setTentou(true)
       return
     }
-    onSalvar({
-      id: abrigo?.id ?? `sh-${Date.now()}`,
-      nome: nome.trim(),
-      endereco: endereco.trim(),
-      capacidade: cap,
-      vagas: vag,
-      telefone: telefone.trim() || 'Não informado',
-      coords: abrigo?.coords,
-      aceitaPets,
-      capacidadePets: aceitaPets ? capPets : 0,
-      vagasPets: aceitaPets ? Math.min(abrigo?.aceitaPets ? (abrigo.vagasPets ?? capPets) : capPets, capPets) : 0,
-    })
+    setEnviando(true)
+    setErroApi('')
+    try {
+      const salvo = await abrigosService.salvarOperacao(abrigo.id, { capacidade: cap, vagas: vag, telefone })
+      onSalvo(salvo, confirmando)
+    } catch (erro) {
+      setErroApi(erro.message ?? 'Não foi possível salvar. Tente novamente.')
+      setEnviando(false)
+    }
   }
 
   const mostrar = (campo) => (tentou ? erros[campo] : undefined)
 
   return (
-    <Modal titulo={editando ? 'Editar abrigo' : 'Novo abrigo'} onFechar={onFechar}>
+    <Modal
+      titulo={confirmando ? 'Confirmar como abrigo' : 'Atualizar abrigo'}
+      descricao={
+        confirmando
+          ? 'Confirme só depois de combinar com a direção do local. Depois de confirmado, ele aparece para os moradores.'
+          : undefined
+      }
+      onFechar={onFechar}
+    >
       <form onSubmit={enviar} noValidate className="flex flex-col gap-4">
-        <TextField id="abrigo-nome" label="Nome" value={nome} onChange={(e) => setNome(e.target.value)} error={mostrar('nome')} />
-        <TextField
-          id="abrigo-endereco"
-          label="Endereço"
-          value={endereco}
-          onChange={(e) => setEndereco(e.target.value)}
-          error={mostrar('endereco')}
-        />
+        <div className="rounded-xl bg-bg p-3">
+          <p className="text-lg font-extrabold">{abrigo.nome}</p>
+          <p className="mt-1 flex items-start gap-1.5 text-base text-ink2">
+            <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {abrigo.endereco}
+          </p>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <TextField
             id="abrigo-capacidade"
@@ -89,34 +91,22 @@ export function ShelterFormModal({ abrigo, onSalvar, onFechar }) {
             error={mostrar('vagas')}
           />
         </div>
-        <div className="flex flex-col gap-3 rounded-xl border-2 border-line bg-bg p-3">
-          <Switch
-            id="abrigo-aceita-pets"
-            label="Aceita pets"
-            hint="Moradores com animais verão este abrigo no filtro."
-            checked={aceitaPets}
-            onChange={setAceitaPets}
-          />
-          {aceitaPets && (
-            <TextField
-              id="abrigo-capacidade-pets"
-              label="Capacidade para pets"
-              inputMode="numeric"
-              value={capacidadePets}
-              onChange={(e) => setCapacidadePets(e.target.value.replace(/\D/g, ''))}
-              error={mostrar('capacidadePets')}
-            />
-          )}
-        </div>
         <TextField
           id="abrigo-telefone"
-          label="Telefone"
+          label="Telefone do local"
           type="tel"
           inputMode="tel"
-          placeholder="(11) 3333-0000"
+          placeholder="(24) 2222-0000"
           value={telefone}
-          onChange={(e) => setTelefone(e.target.value)}
+          onChange={(e) => setTelefone(maskTelefone(e.target.value))}
+          error={mostrar('telefone')}
         />
+
+        {erroApi && (
+          <p role="alert" className="text-base font-semibold text-crit-ink">
+            {erroApi}
+          </p>
+        )}
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
@@ -128,10 +118,11 @@ export function ShelterFormModal({ abrigo, onSalvar, onFechar }) {
           </button>
           <button
             type="submit"
-            className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-base font-extrabold text-brand-fg"
+            disabled={enviando}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-base font-extrabold text-brand-fg disabled:opacity-60"
           >
             <Save className="size-5" aria-hidden="true" />
-            {editando ? 'Salvar alterações' : 'Cadastrar abrigo'}
+            {enviando ? 'Salvando…' : confirmando ? 'Confirmar abrigo' : 'Salvar alterações'}
           </button>
         </div>
       </form>

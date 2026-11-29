@@ -37,24 +37,24 @@ function Dashboard({ onLogout }) {
   const { usuario } = useAuth()
   const { foiDispensado, dispensar } = useAlertasDispensados(usuario?.id)
 
-  // endereço do cadastro: base da posição quando o GPS não está disponível.
+  // endereço do cadastro: define a cidade de referência (as distâncias partem do centro dela).
   // undefined enquanto carrega; null se o usuário não informou (ou se a busca falhou).
   const enderecoReq = useApi((signal) => enderecoService.buscar({ signal }), [])
   const endereco = enderecoReq.carregando && enderecoReq.dados === null ? undefined : (enderecoReq.dados ?? null)
 
   const localizacao = useLocalizacao({ endereco })
-  const { lat, lng } = localizacao.coords ?? {}
+  const ibge = localizacao.cidade?.codigoIbge
   const semLocal = localizacao.origem === 'sem-local'
 
   const alertasReq = useApi((signal) => alertasService.listar({}, { signal }), [])
   const abrigosReq = useApi(
-    // enquanto a posição não resolve, a busca fica pendente (carregando)
-    // sem posição nenhuma não há "próximo": lista vazia e a tela pede a cidade
+    // enquanto a cidade não resolve, a busca fica pendente (carregando)
+    // sem cidade não há abrigo para indicar: lista vazia e a tela pede a cidade
     (signal) => {
-      if (lat !== undefined) return abrigosService.proximos({ lat, lng, limite: 6 }, { signal })
+      if (ibge) return abrigosService.daCidade({ ibge, limite: 6 }, { signal })
       return semLocal ? Promise.resolve([]) : AGUARDANDO
     },
-    [lat, lng, semLocal],
+    [ibge, semLocal],
   )
 
   // alertas são críticos: atualiza periodicamente sem recarregar a página
@@ -144,7 +144,12 @@ function Dashboard({ onLogout }) {
 
       {modalArea}
 
-      <SOSButton onSubmit={abrirChamado} onVerChamado={() => navegar('claim')} pedidosAtivos={pedidosAtivos} />
+      <SOSButton
+        onSubmit={abrirChamado}
+        onVerChamado={() => navegar('claim')}
+        pedidosAtivos={pedidosAtivos}
+        cidade={localizacao.cidade}
+      />
 
       {mostrarTakeover && (
         <CriticalAlertTakeover

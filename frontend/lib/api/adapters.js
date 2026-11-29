@@ -35,8 +35,6 @@ const INSTRUCAO_PADRAO = {
   info: 'Fique atento às atualizações da Defesa Civil.',
 }
 
-const VELOCIDADE_CAMINHADA_KMH = 5
-
 /** Minutos decorridos desde uma data ISO sem fuso (LocalDateTime do Java = horário local). */
 export function minutosDesde(dataIso) {
   if (!dataIso) return 0
@@ -87,20 +85,23 @@ export function adaptarAreaRisco(a) {
   }
 }
 
-/** AbrigoProximoResponse -> abrigo do front (lib/mock-data.js#abrigos) */
+/** AbrigoProximoResponse -> abrigo do front (lib/mock-data.js#abrigos). distanciaKm parte do centro da cidade. */
 export function adaptarAbrigo(a) {
   const distanciaKm = Math.round(Number(a.distanciaKm) * 10) / 10
   return {
     id: a.id,
     nome: a.nome,
     telefone: a.telefone,
-    endereco: [a.logradouro, a.bairro].filter(Boolean).join(' — '),
+    endereco: [a.logradouro, a.bairro].filter(Boolean).join(' — ') || 'Endereço não informado',
+    logradouro: a.logradouro,
+    bairro: a.bairro,
     cep: a.cep,
     capacidade: a.capacidadeTotal,
     vagas_disponiveis: a.vagasDisponiveis,
     distanciaKm,
-    // estimativa a pé; a API não calcula rota
-    tempoMin: Math.max(1, Math.round((distanciaKm / VELOCIDADE_CAMINHADA_KMH) * 60)),
+    situacao: a.situacao, // 'ATIVO' | 'CANDIDATO'
+    tipo: a.tipo, // 'ABRIGO' | 'ESCOLA' | 'FACULDADE' | 'GINASIO'
+    fonte: a.fonte,
     coords: coordenadas(a.latitude, a.longitude),
     // a API/banco ainda não têm dados de pets: null = "sem informação"
     aceitaPets: null,

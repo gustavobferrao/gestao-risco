@@ -11,15 +11,15 @@ import { severidades } from '@/lib/severity'
 function cardAbrigo(abrigo, abrigosReq) {
   if (abrigo) {
     return {
-      valor: `${abrigo.tempoMin} min`,
-      legenda: `${abrigo.nome} · ${abrigo.distanciaKm.toString().replace('.', ',')} km`,
+      valor: `${abrigo.distanciaKm.toString().replace('.', ',')} km`,
+      legenda: `${abrigo.nome} · distância do centro da cidade`,
       href: googleMapsRotaUrl(abrigo),
       acao: `Como chegar até ${abrigo.nome} (abre o Google Maps em nova aba)`,
     }
   }
-  if (abrigosReq.carregando) return { valor: '…', legenda: 'Buscando abrigos próximos' }
+  if (abrigosReq.carregando) return { valor: '…', legenda: 'Buscando abrigos da cidade' }
   if (abrigosReq.erro) return { valor: '—', legenda: 'Não foi possível buscar abrigos' }
-  return { valor: 'Nenhum', legenda: 'Sem abrigos com vagas por perto' }
+  return { valor: 'Nenhum', legenda: 'Sem abrigo com vagas na cidade' }
 }
 
 export function Overview({

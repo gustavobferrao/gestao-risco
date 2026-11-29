@@ -10,14 +10,10 @@ const nomeCidade = (c) => (c ? `${c.nome}${c.uf ? ` (${c.uf})` : ''}` : '')
 
 function textoOrigem({ origem, cidade }) {
   switch (origem) {
-    case 'gps':
-      return 'Usando a localização do aparelho.'
-    case 'endereco':
-      return 'Usando o seu endereço cadastrado.'
     case 'cidade-endereco':
-      return `Usando o centro de ${nomeCidade(cidade)}. Para distâncias mais precisas, ligue a localização do aparelho ou registre-a no seu endereço, em Preferências.`
+      return `Distâncias a partir do centro de ${nomeCidade(cidade)}, a cidade do seu endereço.`
     case 'cidade-escolhida':
-      return `Usando o centro de ${nomeCidade(cidade)}.`
+      return `Distâncias a partir do centro de ${nomeCidade(cidade)}.`
     default:
       return null
   }
@@ -42,8 +38,7 @@ export function EscolherCidade({ localizacao, rotulo }) {
 }
 
 /**
- * Diz de onde vem a posição usada nas distâncias e, sem posição, pede a cidade.
- * Substitui o antigo "centro de São Paulo" silencioso.
+ * Diz de onde partem as distâncias (centro da cidade) e, sem cidade, pede para escolher.
  */
 export function LocalizacaoAviso({ localizacao, className }) {
   const { origem } = localizacao
@@ -52,7 +47,7 @@ export function LocalizacaoAviso({ localizacao, className }) {
     return (
       <p role="status" className={cn('flex items-center gap-2 text-sm text-ink2', className)}>
         <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-        Localizando você…
+        Carregando a sua cidade…
       </p>
     )
 
@@ -61,8 +56,7 @@ export function LocalizacaoAviso({ localizacao, className }) {
       <div role="alert" className={cn('flex flex-col gap-3 rounded-xl border-l-4 border-high bg-high-soft p-4 text-high-ink', className)}>
         <p className="flex items-start gap-2 text-base font-bold">
           <MapPinOff className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-          Não sabemos onde você está. Ligue a localização do aparelho, cadastre seu endereço em Preferências ou escolha
-          a sua cidade.
+          Escolha a sua cidade para ver os abrigos. Se preferir, cadastre o seu endereço em Preferências.
         </p>
         <EscolherCidade localizacao={localizacao} rotulo="Sua cidade" />
       </div>

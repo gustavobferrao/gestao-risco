@@ -54,4 +54,11 @@ public class Localidade {
     /** Cidade coberta pelo SafeZone no MVP. */
     @Column(name = "atendida", nullable = false, columnDefinition = "BOOLEAN")
     private boolean atendida;
+
+    /**
+     * Só abrigos até esta distância do centro entram (km). Nulo = a cidade inteira.
+     * São Paulo usa 10 km da Praça da Sé (decisão de 29/11).
+     */
+    @Column(name = "raio_abrigos_km", precision = 5, scale = 1)
+    private BigDecimal raioAbrigosKm;
 }

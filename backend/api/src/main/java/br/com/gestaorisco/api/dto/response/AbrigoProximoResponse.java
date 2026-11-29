@@ -3,9 +3,15 @@ package br.com.gestaorisco.api.dto.response;
 import java.math.BigDecimal;
 
 import br.com.gestaorisco.api.model.Abrigo;
+import br.com.gestaorisco.api.model.enums.SituacaoAbrigo;
+import br.com.gestaorisco.api.model.enums.TipoAbrigo;
 import br.com.gestaorisco.api.view.AbrigoProximoView;
 
-/** Abrigo com a distância (km) até a coordenada consultada. */
+/**
+ * Abrigo com a distância (km) até o ponto de referência: a coordenada consultada
+ * em /proximos ou o centro da cidade em /api/abrigos?ibge=.
+ * Candidatos ainda não têm capacidade, vagas nem telefone (nulos).
+ */
 public record AbrigoProximoResponse(
         Integer id,
         String nome,
@@ -17,7 +23,10 @@ public record AbrigoProximoResponse(
         Integer vagasDisponiveis,
         BigDecimal latitude,
         BigDecimal longitude,
-        double distanciaKm) {
+        double distanciaKm,
+        SituacaoAbrigo situacao,
+        TipoAbrigo tipo,
+        String fonte) {
 
     public static AbrigoProximoResponse from(Abrigo a, double distanciaKm) {
         return new AbrigoProximoResponse(
@@ -31,7 +40,10 @@ public record AbrigoProximoResponse(
                 a.getVagasDisponiveis(),
                 a.getLatitude(),
                 a.getLongitude(),
-                distanciaKm);
+                distanciaKm,
+                a.getSituacao(),
+                a.getTipo(),
+                a.getFonte());
     }
 
     public static AbrigoProximoResponse from(AbrigoProximoView v) {
@@ -46,6 +58,9 @@ public record AbrigoProximoResponse(
                 v.getVagasDisponiveis(),
                 v.getLatitude(),
                 v.getLongitude(),
-                v.getDistanciaKm());
+                v.getDistanciaKm() == null ? 0 : v.getDistanciaKm(),
+                v.getSituacao() == null ? null : SituacaoAbrigo.valueOf(v.getSituacao()),
+                v.getTipo() == null ? null : TipoAbrigo.valueOf(v.getTipo()),
+                v.getFonte());
     }
 }

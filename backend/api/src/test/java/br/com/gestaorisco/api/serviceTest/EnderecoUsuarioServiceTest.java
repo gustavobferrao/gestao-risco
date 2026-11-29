@@ -95,11 +95,11 @@ class EnderecoUsuarioServiceTest {
     }
 
     private static EnderecoRequest completo(String cep, String logradouro, String codigoIbge) {
-        return new EnderecoRequest(cep, logradouro, "100", "apto 2", null, codigoIbge, null, null, true);
+        return new EnderecoRequest(cep, logradouro, "100", "apto 2", null, codigoIbge, true);
     }
 
     private static EnderecoRequest soCidade(String codigoIbge) {
-        return new EnderecoRequest(null, null, null, null, null, codigoIbge, null, null, true);
+        return new EnderecoRequest(null, null, null, null, null, codigoIbge, true);
     }
 
     // ===================== consultarCep =====================
@@ -267,22 +267,9 @@ class EnderecoUsuarioServiceTest {
 
     // ===================== coordenada =====================
 
+    // o app não guarda mais ponto do usuário: o ponto antigo (GPS) é apagado
     @Test
-    void salvar_comGps_gravaPontoComOrigemGps() {
-        EnderecoRequest req = new EnderecoRequest(CEP_PETROPOLIS, "Rua do Imperador", "100", null, null, null,
-            new BigDecimal("-22.505"), new BigDecimal("-43.178"), true);
-
-        service.salvar(1, req);
-
-        verify(enderecoRepository).save(enderecoCaptor.capture());
-        EnderecoUsuario salvo = enderecoCaptor.getValue();
-        assertThat(salvo.getLatitude()).isEqualByComparingTo("-22.505");
-        assertThat(salvo.getOrigemCoordenada()).isEqualTo(OrigemCoordenada.GPS);
-    }
-
-    // endereço novo sem ponto: o ponto do endereço antigo não pode ficar
-    @Test
-    void salvar_semGps_limpaPontoAntigo() {
+    void salvar_limpaPontoAntigo() {
         EnderecoUsuario antigo = new EnderecoUsuario();
         antigo.setLatitude(new BigDecimal("-23.5"));
         antigo.setLongitude(new BigDecimal("-46.6"));
@@ -295,21 +282,11 @@ class EnderecoUsuarioServiceTest {
         assertThat(antigo.getOrigemCoordenada()).isNull();
     }
 
-    @Test
-    void salvar_soLatitude_lancaRegraNegocio() {
-        EnderecoRequest req = new EnderecoRequest(null, null, null, null, null, IBGE_PETROPOLIS,
-            new BigDecimal("-22.5"), null, true);
-
-        assertThatThrownBy(() -> service.salvar(1, req))
-            .isInstanceOf(RegraNegocioException.class)
-            .hasMessageContaining("juntas");
-    }
-
     // ===================== consentimento (LGPD) =====================
 
     @Test
     void salvar_semConsentimento_naoSalva() {
-        EnderecoRequest req = new EnderecoRequest(null, null, null, null, null, IBGE_PETROPOLIS, null, null, false);
+        EnderecoRequest req = new EnderecoRequest(null, null, null, null, null, IBGE_PETROPOLIS, false);
 
         assertThatThrownBy(() -> service.salvar(1, req))
             .isInstanceOf(RegraNegocioException.class)

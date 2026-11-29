@@ -14,4 +14,7 @@ public interface AbrigoProximoView {
     String getBairro();
     String getCep();
     Integer getCapacidadeTotal();
+    String getSituacao();
+    String getTipo();
+    String getFonte();
 }

@@ -14,6 +14,7 @@ export function AgentDashboard({
   carregandoAlertas = false,
   pedidos,
   abrigos,
+  cidade,
   onAvancarPedido,
   onNovoAlerta,
   onVerAlertas,
@@ -22,8 +23,8 @@ export function AgentDashboard({
   const { usuario } = useAuth()
   const ativos = alertas.filter((a) => a.status === 'ativo').length
   const pendentes = pedidos.filter((p) => p.status === 'recebido').length
-  const comVagas = abrigos.filter((a) => a.vagas > 0)
-  const totalVagas = comVagas.reduce((soma, a) => soma + a.vagas, 0)
+  const comVagas = abrigos.filter((a) => a.vagas_disponiveis > 0)
+  const totalVagas = comVagas.reduce((soma, a) => soma + a.vagas_disponiveis, 0)
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,7 +68,7 @@ export function AgentDashboard({
         <MetricCard
           rotulo="Abrigos com vagas"
           valor={comVagas.length}
-          legenda={`${totalVagas} vagas disponíveis`}
+          legenda={`${totalVagas} vagas disponíveis${cidade ? ` em ${cidade.nome}` : ''}`}
           Icon={Home}
           tom="seguro"
           onClick={onVerAbrigos}

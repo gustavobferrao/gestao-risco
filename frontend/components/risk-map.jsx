@@ -38,7 +38,7 @@ const LEGENDA = [
   { rotulo: 'Risco baixo', cor: 'var(--sz-info)', tipo: 'zona' },
   { rotulo: 'Sem alerta ativo', cor: 'var(--sz-ink2)', tipo: 'zona', tracejado: true },
   { rotulo: 'Abrigo', cor: 'var(--sz-safe)', tipo: 'ponto' },
-  { rotulo: 'Você', cor: 'var(--sz-info)', tipo: 'ponto' },
+  { rotulo: 'Centro da cidade', cor: 'var(--sz-info)', tipo: 'ponto' },
 ]
 
 const rotuloNivel = (nivel) => (nivel === 'info' ? 'BAIXO' : undefined)
