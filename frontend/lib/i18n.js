@@ -8,7 +8,7 @@ const dicionario = {
   pt: {
     'tab.overview': 'Visão geral',
     'tab.map': 'Mapa de riscos',
-    'tab.forecast': 'Previsão IA',
+    'tab.forecast': 'Previsão do tempo',
     'tab.claim': 'Meu chamado',
     'menu.open': 'Abrir menu',
     'menu.close': 'Fechar menu',
@@ -55,7 +55,7 @@ const dicionario = {
   en: {
     'tab.overview': 'Overview',
     'tab.map': 'Risk map',
-    'tab.forecast': 'AI forecast',
+    'tab.forecast': 'Weather forecast',
     'tab.claim': 'My request',
     'menu.open': 'Open menu',
     'menu.close': 'Close menu',
@@ -102,7 +102,7 @@ const dicionario = {
   es: {
     'tab.overview': 'Resumen',
     'tab.map': 'Mapa de riesgos',
-    'tab.forecast': 'Pronóstico IA',
+    'tab.forecast': 'Pronóstico del tiempo',
     'tab.claim': 'Mi solicitud',
     'menu.open': 'Abrir menú',
     'menu.close': 'Cerrar menú',

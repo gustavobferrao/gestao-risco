@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ClaimPage } from '@/components/claim-page'
 import { CriticalAlertTakeover } from '@/components/critical-alert-takeover'
 import { AgentApp } from '@/components/agent/agent-app'
-import { AIForecastPage } from '@/components/ai-forecast-page'
+import { ForecastPage } from '@/components/forecast-page'
 import { LoginScreen } from '@/components/login-screen'
 import { MapPage } from '@/components/map-page'
 import { Navbar } from '@/components/navbar'
@@ -135,7 +135,7 @@ function Dashboard({ onLogout }) {
         {view === 'map' && (
           <MapPage abrigos={abrigos} abrigosReq={abrigosReq} localizacao={localizacao} onVerArea={verArea} />
         )}
-        {view === 'forecast' && <AIForecastPage perfil="morador" />}
+        {view === 'forecast' && <ForecastPage perfil="morador" localizacao={localizacao} />}
         {view === 'claim' && (
           <ClaimPage chamado={chamado} onCancelar={() => setChamado(null)} onAbrirSOS={() => document.querySelector('[data-sos]')?.click()} />
         )}
