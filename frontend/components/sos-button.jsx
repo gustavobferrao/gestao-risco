@@ -320,11 +320,11 @@ function SOSToast({ toast, onFechar, onVerChamado }) {
       <CircleCheck className="mt-0.5 size-6 shrink-0 text-safe" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="text-base font-extrabold">
-          {toast.tipo === 'seguro' ? 'Aviso registrado' : `Pedido enviado · Protocolo ${toast.protocolo}`}
+          {toast.tipo === 'seguro' ? 'Aviso enviado' : `Pedido enviado · Protocolo ${toast.protocolo}`}
         </p>
         <p className="text-sm text-ink2">
           {toast.tipo === 'seguro'
-            ? 'O painel mostra que você está seguro.'
+            ? 'A Defesa Civil da sua cidade já vê que você está seguro.'
             : 'Fique em local seguro. Acompanhe em "Meu chamado" quando a equipe começar o atendimento.'}
         </p>
         {toast.tipo !== 'seguro' && (

@@ -1,9 +1,21 @@
-import { CircleCheck, MapPin, Radio, Route, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
+import { CircleAlert, CircleCheck, MapPin, Radio, Route, ShieldCheck } from 'lucide-react'
 import { AlertBadge } from '@/components/alert-badge'
 import { MapsRedirectButton } from '@/components/maps-redirect-button'
 import { distanciaAbrigo, tempoAtras } from '@/lib/format'
 
-export function CriticalAlertCard({ alerta, abrigo, seguro, onSeguro, onDesfazer }) {
+/** avisoSeguro: aviso de "estou seguro" gravado (null = ainda não avisou). */
+export function CriticalAlertCard({ alerta, abrigo, avisoSeguro, erro, onSeguro, onDesfazer }) {
+  const [enviando, setEnviando] = useState(false)
+  const executar = (acao) => async () => {
+    setEnviando(true)
+    try {
+      await acao()
+    } finally {
+      setEnviando(false)
+    }
+  }
+
   return (
     <section aria-labelledby="alerta-critico" className="overflow-hidden rounded-2xl border-2 border-crit bg-crit-soft text-ink">
       <div className="flex flex-col gap-4 p-4 sm:p-6">
@@ -33,18 +45,26 @@ export function CriticalAlertCard({ alerta, abrigo, seguro, onSeguro, onDesfazer
           </p>
         )}
 
-        {seguro ? (
+        {erro && (
+          <p role="alert" className="flex items-start gap-2 rounded-xl border-2 border-crit bg-surface p-3 text-base font-semibold text-crit-ink">
+            <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+            {erro}
+          </p>
+        )}
+
+        {avisoSeguro ? (
           <div className="flex flex-col gap-3 rounded-xl border-l-4 border-safe bg-safe-soft p-3 text-safe-ink sm:flex-row sm:items-center sm:justify-between">
             <p className="flex items-center gap-2 text-base font-bold">
               <CircleCheck className="size-6 shrink-0" aria-hidden="true" />
-              Você avisou que está seguro.
+              Você avisou às {avisoSeguro.hora} que está seguro. A Defesa Civil já vê o seu aviso.
             </p>
             <button
               type="button"
-              onClick={onDesfazer}
-              className="min-h-11 rounded-lg border-2 border-safe px-4 text-base font-bold"
+              onClick={executar(onDesfazer)}
+              disabled={enviando}
+              className="min-h-11 rounded-lg border-2 border-safe px-4 text-base font-bold disabled:opacity-60"
             >
-              Desfazer
+              {enviando ? 'Desfazendo…' : 'Desfazer'}
             </button>
           </div>
         ) : (
@@ -63,11 +83,12 @@ export function CriticalAlertCard({ alerta, abrigo, seguro, onSeguro, onDesfazer
             )}
             <button
               type="button"
-              onClick={onSeguro}
-              className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-brand bg-surface px-5 text-lg font-extrabold text-ink"
+              onClick={executar(onSeguro)}
+              disabled={enviando}
+              className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-brand bg-surface px-5 text-lg font-extrabold text-ink disabled:opacity-60"
             >
               <ShieldCheck className="size-5" aria-hidden="true" />
-              Estou seguro
+              {enviando ? 'Enviando aviso…' : 'Estou seguro'}
             </button>
           </div>
         )}

@@ -8,7 +8,7 @@ import { HistoryList } from '@/components/agent/history-list'
 import { NewAlertModal } from '@/components/agent/new-alert-modal'
 import { ShelterList } from '@/components/agent/shelter-list'
 import { ForecastPage } from '@/components/forecast-page'
-import { abrigosService, alertasService, areasRiscoService, pedidosService } from '@/lib/api/services'
+import { abrigosService, alertasService, areasRiscoService, avisosSeguroService, pedidosService } from '@/lib/api/services'
 import { useApi } from '@/lib/api/use-api'
 import { useAuth } from '@/lib/auth-context'
 import { TeamPage } from '@/components/agent/team-page'
@@ -56,15 +56,22 @@ export function AgentApp({ onLogout }) {
     (signal) => (ibgeAgente ? pedidosService.fila({ status: 'ativos', ibge: ibgeAgente }, { signal }) : Promise.resolve([])),
     [ibgeAgente],
   )
+  // moradores da cidade que avisaram "estou seguro" nas últimas 24 h
+  const avisosReq = useApi(
+    (signal) => (ibgeAgente ? avisosSeguroService.daCidade({ ibge: ibgeAgente }, { signal }) : Promise.resolve([])),
+    [ibgeAgente],
+  )
   const recarregarPedidos = pedidosReq.recarregar
   const recarregarEmAberto = emAbertoReq.recarregar
+  const recarregarAvisos = avisosReq.recarregar
   useEffect(() => {
     const id = setInterval(() => {
       recarregarPedidos()
       recarregarEmAberto()
+      recarregarAvisos()
     }, INTERVALO_PEDIDOS_MS)
     return () => clearInterval(id)
-  }, [recarregarPedidos, recarregarEmAberto])
+  }, [recarregarPedidos, recarregarEmAberto, recarregarAvisos])
 
   const avancarPedido = async (pedido) => {
     await pedidosService.avancar(pedido)
@@ -161,6 +168,7 @@ export function AgentApp({ onLogout }) {
               recarregarEmAberto()
             }}
             areasDaCidade={areasDaCidade}
+            avisosReq={avisosReq}
             abrigos={abrigosReq.dados ?? []}
             cidadeAgente={cidadeAgente}
             onTrocarCidade={trocarCidade}

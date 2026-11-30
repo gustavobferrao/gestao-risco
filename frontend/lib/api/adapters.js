@@ -274,3 +274,24 @@ export function adaptarPedido(p) {
     encerrado_em: horaCurta(p.dataHoraEncerramento),
   }
 }
+
+/** AvisoSeguroResponse -> aviso de "estou seguro" do front */
+export function adaptarAvisoSeguro(a) {
+  return {
+    id: a.id,
+    mensagem: a.mensagem,
+    pessoa: a.usuarioNome,
+    telefone: a.usuarioTelefone,
+    areaId: a.areaRiscoId,
+    local: a.areaRiscoNome
+      ? [a.areaRiscoNome, a.cidade].filter(Boolean).join(', ')
+      : a.cidade
+        ? `Outro lugar em ${a.cidade}`
+        : 'Local não informado',
+    alertaId: a.alertaId,
+    alertaTipo: a.alertaTipo,
+    data: a.dataHora,
+    hora: horaCurta(a.dataHora),
+    minutosAtras: minutosDesde(a.dataHora),
+  }
+}

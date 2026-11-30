@@ -14,7 +14,7 @@ import { SOSButton } from '@/components/sos-button'
 import { SignupFlow } from '@/components/signup/signup-flow'
 import { resumoPets } from '@/components/pet-toggle-fields'
 import { areaDoAlertaMaisGrave, medirAPartirDe } from '@/lib/api/adapters'
-import { abrigosService, alertasService, enderecoService, pedidosService } from '@/lib/api/services'
+import { abrigosService, alertasService, avisosSeguroService, enderecoService, pedidosService } from '@/lib/api/services'
 import { useApi } from '@/lib/api/use-api'
 import { useAuth } from '@/lib/auth-context'
 import { useDetalheArea } from '@/lib/use-detalhe-area'
@@ -30,7 +30,7 @@ const AGUARDANDO = new Promise(() => {})
 
 function Dashboard({ onLogout }) {
   const [view, setView] = useState('overview')
-  const [seguro, setSeguro] = useState(false)
+  const [erroSeguro, setErroSeguro] = useState(null)
   const { verArea, modalArea } = useDetalheArea()
   const { usuario } = useAuth()
   const { foiDispensado, dispensar } = useAlertasDispensados(usuario?.id)
@@ -54,6 +54,13 @@ function Dashboard({ onLogout }) {
     },
     [ibge, semLocal],
   )
+
+  // aviso de "estou seguro" ainda válido (últimas 24 h), gravado na API; null = sem aviso
+  const seguroReq = useApi((signal) => avisosSeguroService.meu({ signal }), [])
+  const avisoSeguro = seguroReq.dados
+  const seguro = Boolean(avisoSeguro)
+  // até saber se já avisou, a tela cheia do alerta crítico espera (não pisca à toa)
+  const seguroConhecido = !seguroReq.carregando || seguroReq.dados !== null
 
   // pedidos de ajuda do morador (o SOS grava na API; o agente atende na fila dele)
   const pedidosReq = useApi((signal) => pedidosService.meus({ signal }), [])
@@ -98,26 +105,56 @@ function Dashboard({ onLogout }) {
   // A tela cheia aparece uma vez por alerta crítico: fechar fica salvo no navegador.
   // Handlers estáveis (useCallback) para o takeover não reconfigurar a cada render.
   const idCritico = alertaCritico?.id
-  const mostrarTakeover = Boolean(alertaCritico) && !seguro && !foiDispensado(idCritico)
+  const mostrarTakeover = Boolean(alertaCritico) && seguroConhecido && !seguro && !foiDispensado(idCritico)
   const fecharTakeover = useCallback(() => {
     if (idCritico !== undefined) dispensar(idCritico)
   }, [idCritico, dispensar])
-  const seguroPeloTakeover = useCallback(() => {
-    setSeguro(true)
+
+  // Grava o aviso de "estou seguro". Respondendo ao alerta crítico, liga o aviso a ele
+  // e à área dele na cidade. Em erro, a promessa é rejeitada.
+  const recarregarSeguro = seguroReq.recarregar
+  const avisarSeguro = useCallback(
+    async ({ mensagem, areaId, alertaId } = {}) => {
+      setErroSeguro(null)
+      await avisosSeguroService.avisar({ mensagem, areaId, codigoIbge: ibge, alertaId })
+      recarregarSeguro()
+    },
+    [ibge, recarregarSeguro],
+  )
+  const areaDoCritico = alertaCritico?.areas.find((ar) => ar.codigoIbge === ibge)?.id
+  const seguroNoAlerta = useCallback(async () => {
+    try {
+      await avisarSeguro({ alertaId: idCritico, areaId: areaDoCritico })
+    } catch (e) {
+      setErroSeguro(e?.message ?? 'Não foi possível enviar o aviso. Tente de novo.')
+    }
+  }, [avisarSeguro, idCritico, areaDoCritico])
+  const seguroPeloTakeover = useCallback(async () => {
+    await seguroNoAlerta()
     fecharTakeover()
-  }, [fecharTakeover])
+  }, [seguroNoAlerta, fecharTakeover])
+  const desfazerSeguro = useCallback(async () => {
+    if (!avisoSeguro) return
+    setErroSeguro(null)
+    try {
+      await avisosSeguroService.desfazer(avisoSeguro.id)
+      recarregarSeguro()
+    } catch (e) {
+      setErroSeguro(e?.message ?? 'Não foi possível desfazer o aviso. Tente de novo.')
+    }
+  }, [avisoSeguro, recarregarSeguro])
 
   const navegar = useCallback((destino) => {
     setView(destino)
     window.scrollTo({ top: 0 })
   }, [])
 
-  // Grava o pedido na API e devolve o protocolo. "Estou seguro" só marca na tela.
+  // Grava o pedido (ou o aviso de "estou seguro") na API e devolve o protocolo.
   // Em erro, a promessa é rejeitada e o diálogo do SOS mostra a mensagem.
   const abrirChamado = useCallback(
     async ({ tipo, descricao, areaId, pets }) => {
       if (tipo === 'seguro') {
-        setSeguro(true)
+        await avisarSeguro({ mensagem: descricao, areaId, alertaId: idCritico })
         return null
       }
       const petsTexto = resumoPets(pets)
@@ -129,7 +166,7 @@ function Dashboard({ onLogout }) {
       recarregarPedidos()
       return pedido.protocolo
     },
-    [ibge, recarregarPedidos],
+    [ibge, recarregarPedidos, avisarSeguro, idCritico],
   )
 
   const cancelarChamado = useCallback(
@@ -155,9 +192,10 @@ function Dashboard({ onLogout }) {
             localizacao={localizacao}
             onVerArea={verArea}
             chamado={chamadoAtivo}
-            seguro={seguro}
-            onSeguro={() => setSeguro(true)}
-            onDesfazerSeguro={() => setSeguro(false)}
+            avisoSeguro={avisoSeguro}
+            erroSeguro={erroSeguro}
+            onSeguro={seguroNoAlerta}
+            onDesfazerSeguro={desfazerSeguro}
             onVerChamado={() => navegar('claim')}
           />
         )}
