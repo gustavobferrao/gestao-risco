@@ -75,7 +75,8 @@ export function adaptarAlerta(a) {
     orgaoId: a.orgaoId,
     dataEmissao: a.dataEmissao,
     minutosAtras: minutosDesde(a.dataEmissao),
-    instrucao: INSTRUCAO_PADRAO[nivel],
+    // instrução escrita pelo agente; alertas antigos (sem instrução) usam a padrão do nível
+    instrucao: a.instrucao?.trim() || INSTRUCAO_PADRAO[nivel],
   }
 }
 

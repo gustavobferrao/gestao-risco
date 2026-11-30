@@ -55,6 +55,7 @@ public class AlertaService {
         Alerta alerta = new Alerta();
         alerta.setTipo(req.tipo());
         alerta.setNivelSeveridade(req.nivelSeveridade());
+        alerta.setInstrucao(req.instrucao() == null || req.instrucao().isBlank() ? null : req.instrucao().trim());
         alerta.setStatus(StatusAlerta.ATIVO);
         alerta.setDataEmissao(LocalDateTime.now());
         alerta.setOrgao(agente.getOrgao()); // nunca vem do request

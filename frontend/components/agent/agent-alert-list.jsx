@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { CircleCheck, MapPin, Plus } from 'lucide-react'
 import { AlertBadge } from '@/components/alert-badge'
 import { Carregando, ErroApi } from '@/components/api-state'
@@ -7,8 +8,24 @@ import { tempoAtras } from '@/lib/format'
 
 const ROTULO_STATUS = { ativo: 'Ativo', resolvido: 'Encerrado', cancelado: 'Cancelado' }
 
-function ItemAlerta({ alerta: a, onEncerrar, onVerArea }) {
+function ItemAlerta({ alerta: a, onEncerrar, onVerArea, orgaoId }) {
   const ativo = a.status === 'ativo'
+  // a API só deixa o órgão que emitiu encerrar o alerta
+  const doMeuOrgao = orgaoId == null || a.orgaoId === orgaoId
+  const [enviando, setEnviando] = useState(false)
+  const [erro, setErro] = useState(null)
+
+  async function encerrar() {
+    setEnviando(true)
+    setErro(null)
+    try {
+      await onEncerrar(a)
+    } catch (e) {
+      setErro(e?.message ?? 'Não foi possível encerrar o alerta.')
+    } finally {
+      setEnviando(false)
+    }
+  }
   return (
     <li
       className={cn(
@@ -20,14 +37,6 @@ function ItemAlerta({ alerta: a, onEncerrar, onVerArea }) {
         <div className="flex flex-wrap items-center gap-2">
           <AlertBadge nivel={a.nivel_severidade} />
           <span className="text-sm font-bold uppercase tracking-wide text-ink2">{ROTULO_STATUS[a.status] ?? a.status}</span>
-          {a.simulado && (
-            <span
-              className="rounded-md border-2 border-dashed border-line-strong px-2 text-xs font-extrabold tracking-wide text-ink2"
-              title="Ação feita só nesta tela. Será salva na API quando a autenticação estiver integrada."
-            >
-              NÃO SALVO
-            </span>
-          )}
         </div>
         <p className="text-xl font-extrabold">{a.tipo}</p>
         <p className="flex items-center gap-1.5 text-base text-ink2">
@@ -39,16 +48,26 @@ function ItemAlerta({ alerta: a, onEncerrar, onVerArea }) {
           {a.fonte && ` · ${a.fonte}`}
         </p>
         <p className="text-base">{a.instrucao}</p>
+        {erro && (
+          <p role="alert" className="text-sm font-bold text-crit-ink">
+            {erro}
+          </p>
+        )}
       </div>
-      {ativo && (
+      {ativo && doMeuOrgao && (
         <button
           type="button"
-          onClick={() => onEncerrar(a.id)}
-          className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-line-strong px-4 text-base font-bold hover:bg-brand-soft"
+          onClick={encerrar}
+          disabled={enviando}
+          aria-label={`Encerrar alerta de ${a.tipo} em ${a.local}`}
+          className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-line-strong px-4 text-base font-bold hover:bg-brand-soft disabled:opacity-60"
         >
           <CircleCheck className="size-5" aria-hidden="true" />
-          Encerrar alerta
+          {enviando ? 'Encerrando…' : 'Encerrar alerta'}
         </button>
+      )}
+      {ativo && !doMeuOrgao && (
+        <p className="shrink-0 text-sm font-semibold text-ink2">Só o órgão que emitiu pode encerrar.</p>
       )}
     </li>
   )
@@ -63,6 +82,7 @@ export function AgentAlertList({
   onEncerrar,
   onVerArea,
   cidade = null,
+  orgaoId = null,
 }) {
   const ordenados = [...alertas].sort((a, b) => {
     if (a.status !== b.status) {
@@ -100,7 +120,7 @@ export function AgentAlertList({
       {ordenados.length > 0 && (
         <ul className="flex flex-col gap-3">
           {ordenados.map((a) => (
-            <ItemAlerta key={a.id} alerta={a} onEncerrar={onEncerrar} onVerArea={onVerArea} />
+            <ItemAlerta key={a.id} alerta={a} onEncerrar={onEncerrar} onVerArea={onVerArea} orgaoId={orgaoId} />
           ))}
         </ul>
       )}

@@ -19,7 +19,8 @@ public record AlertaResponse(
         LocalDateTime dataEmissao,
         Integer orgaoId,
         String orgaoNome,
-        List<AreaAfetada> areas) {
+        List<AreaAfetada> areas,
+        String instrucao) {
 
     /** Área do alerta, com a cidade e o ponto, para o app mostrar só os alertas da cidade e medir a distância até os abrigos. */
     public record AreaAfetada(
@@ -52,6 +53,7 @@ public record AlertaResponse(
                 a.getAreasRisco().stream()
                         .map(AreaAfetada::from)
                         .sorted(Comparator.comparing(AreaAfetada::nome))
-                        .toList());
+                        .toList(),
+                a.getInstrucao());
     }
 }

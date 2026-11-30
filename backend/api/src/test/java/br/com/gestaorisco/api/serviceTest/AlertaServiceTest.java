@@ -169,6 +169,20 @@ class AlertaServiceTest {
             .containsExactly("Alto A", "Morro B", "Vila C");
     }
 
+    // a instrução do agente é guardada sem espaços nas pontas; em branco vira nula
+    @Test
+    void emitir_guardaInstrucao(){
+        when(usuarioService.exigirAgente(1)).thenReturn(agente(orgao(3)));
+        when(areaRiscoRepository.findAllById(Set.of(1))).thenReturn(List.of(area(1, "Alto A")));
+        saveDevolveArgumento();
+
+        var comTexto = service.emitir(new AlertaRequest("Deslizamento", Severidade.CRITICO, Set.of(1), "  Saia agora.  "), 1);
+        var emBranco = service.emitir(new AlertaRequest("Deslizamento", Severidade.CRITICO, Set.of(1), "   "), 1);
+
+        assertThat(comTexto.instrucao()).isEqualTo("Saia agora.");
+        assertThat(emBranco.instrucao()).isNull();
+    }
+
     // cada área afetada vem com a cidade e o ponto, para o app filtrar por cidade e medir até os abrigos
     @Test
     void emitir_responseTrazCidadeEPontoDaArea(){

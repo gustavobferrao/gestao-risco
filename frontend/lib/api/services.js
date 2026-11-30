@@ -15,6 +15,8 @@ import {
 } from '@/lib/api/adapters'
 
 // a API exige CPF e telefone só com dígitos
+const SEVERIDADE_FRONT_PARA_API = { critico: 'CRITICO', alto: 'ALTO', medio: 'MEDIO', info: 'BAIXO' }
+
 const soDigitos = (v = '') => v.replace(/\D/g, '')
 
 function corpoCadastro({ nome, cpf, telefone, email, senha, endereco }) {
@@ -74,6 +76,24 @@ export const alertasService = {
   async listar(filtros = {}, { signal } = {}) {
     const dados = await api('/api/alertas', { params: filtros, signal })
     return dados.map(adaptarAlerta)
+  },
+  /** Agente emite um alerta. O órgão vem do agente (X-Usuario-Id). */
+  async emitir({ tipo, severidade, areasIds, instrucao }) {
+    const dados = await api('/api/alertas', {
+      metodo: 'POST',
+      corpo: {
+        tipo,
+        nivelSeveridade: SEVERIDADE_FRONT_PARA_API[severidade] ?? 'ALTO',
+        areasRiscoIds: areasIds,
+        instrucao,
+      },
+    })
+    return adaptarAlerta(dados)
+  },
+  /** Agente encerra um alerta ativo do próprio órgão. */
+  async encerrar(id) {
+    const dados = await api(`/api/alertas/${id}/status`, { metodo: 'PATCH', corpo: { status: 'ENCERRADO' } })
+    return adaptarAlerta(dados)
   },
 }
 

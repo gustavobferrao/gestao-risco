@@ -15,8 +15,10 @@ import { niveisSeveridade, tiposEvento } from '@/lib/agent-data'
 const rotuloNivelArea = (nivel) => (nivel === 'info' ? 'BAIXO' : undefined)
 
 /** Seleção múltipla de áreas: o AlertaRequest da API aceita várias (areasRiscoIds). */
-function SeletorAreas({ areasReq, selecionadas, onAlternar, erro }) {
-  const areas = [...(areasReq.dados ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+function SeletorAreas({ areasReq, cidade, selecionadas, onAlternar, erro }) {
+  // só as áreas da cidade escolhida no Painel (a região do agente)
+  const areas = (areasReq.dados ?? [])
+    .filter((a) => !cidade || a.localidade === cidade).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 
   let conteudo
   if (areasReq.carregando && !areasReq.dados) {
@@ -24,7 +26,7 @@ function SeletorAreas({ areasReq, selecionadas, onAlternar, erro }) {
   } else if (areasReq.erro) {
     conteudo = <ErroApi erro={areasReq.erro} onTentarNovamente={areasReq.recarregar} />
   } else if (areas.length === 0) {
-    conteudo = <p className="rounded-xl bg-bg p-4 text-base font-semibold text-ink2">Nenhuma área de risco cadastrada.</p>
+    conteudo = <p className="rounded-xl bg-bg p-4 text-base font-semibold text-ink2">Nenhuma área de risco cadastrada{cidade ? ` em ${cidade}` : ''}.</p>
   } else {
     conteudo = (
       <ul className={cn('flex max-h-64 flex-col gap-2 overflow-y-auto rounded-xl border-2 p-2', erro ? 'border-crit' : 'border-line-strong')}>
@@ -66,7 +68,7 @@ function SeletorAreas({ areasReq, selecionadas, onAlternar, erro }) {
   return (
     <fieldset aria-describedby={erro ? 'alerta-areas-erro' : undefined}>
       <legend className="mb-1.5 text-base font-semibold text-ink">
-        Áreas de risco afetadas
+        Áreas de risco afetadas{cidade ? ` em ${cidade}` : ''}
         {selecionadas.size > 0 && <span className="ml-2 text-sm font-bold text-ink2">({selecionadas.size} selecionada(s))</span>}
       </legend>
       {conteudo}
@@ -80,13 +82,15 @@ function SeletorAreas({ areasReq, selecionadas, onAlternar, erro }) {
   )
 }
 
-export function NewAlertModal({ inicial, onEmitir, onFechar }) {
+export function NewAlertModal({ inicial, cidade, onEmitir, onFechar }) {
   const areasReq = useApi((signal) => areasRiscoService.listar({}, { signal }), [])
   const [selecionadas, setSelecionadas] = useState(() => new Set(inicial?.areasIds ?? []))
   const [tipo, setTipo] = useState(inicial?.tipo ?? 'alagamento')
   const [severidade, setSeveridade] = useState(inicial?.severidade ?? 'alto')
   const [instrucao, setInstrucao] = useState(inicial?.instrucao ?? '')
   const [tentou, setTentou] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [erroEnvio, setErroEnvio] = useState(null)
 
   // sugestão da previsão vem com o nome da cidade do aviso: pré-seleciona as áreas
   // de risco dessa cidade (ou a área com esse nome, se houver)
@@ -111,14 +115,23 @@ export function NewAlertModal({ inicial, onEmitir, onFechar }) {
   const erroAreas = selecionadas.size === 0 ? 'Selecione ao menos uma área de risco.' : undefined
   const erroInstrucao = instrucao.trim().length < 10 ? 'Escreva uma instrução com pelo menos 10 caracteres.' : undefined
 
-  const enviar = (e) => {
+  const enviar = async (e) => {
     e.preventDefault()
+    if (enviando) return
     if (erroAreas || erroInstrucao) {
       setTentou(true)
       return
     }
     const areas = (areasReq.dados ?? []).filter((a) => selecionadas.has(a.id)).map((a) => ({ id: a.id, nome: a.nome }))
-    onEmitir({ areas, tipo, severidade, instrucao: instrucao.trim() })
+    setEnviando(true)
+    setErroEnvio(null)
+    try {
+      await onEmitir({ areas, tipo, severidade, instrucao: instrucao.trim() })
+    } catch (erro) {
+      // o modal continua aberto com tudo o que foi preenchido
+      setErroEnvio(erro?.message ?? 'Não foi possível emitir o alerta. Tente novamente.')
+      setEnviando(false)
+    }
   }
 
   return (
@@ -130,6 +143,7 @@ export function NewAlertModal({ inicial, onEmitir, onFechar }) {
       <form onSubmit={enviar} noValidate className="flex flex-col gap-5">
         <SeletorAreas
           areasReq={areasReq}
+          cidade={cidade}
           selecionadas={selecionadas}
           onAlternar={alternarArea}
           erro={tentou ? erroAreas : undefined}
@@ -166,11 +180,19 @@ export function NewAlertModal({ inicial, onEmitir, onFechar }) {
           id="alerta-instrucao"
           label="Instrução para os moradores"
           placeholder="Ex.: Deixe a área imediatamente e siga para o abrigo mais próximo."
-          hint="A API ainda não armazena a instrução do alerta."
+          hint="Os moradores das áreas veem esta instrução no alerta."
+          maxLength={500}
           value={instrucao}
           onChange={(e) => setInstrucao(e.target.value)}
           error={tentou ? erroInstrucao : undefined}
         />
+
+        {erroEnvio && (
+          <p role="alert" className="flex items-start gap-1.5 rounded-xl border-2 border-crit bg-crit-soft px-4 py-3 text-base font-bold text-crit-ink">
+            <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+            {erroEnvio}
+          </p>
+        )}
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
@@ -182,10 +204,11 @@ export function NewAlertModal({ inicial, onEmitir, onFechar }) {
           </button>
           <button
             type="submit"
-            className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-crit px-5 text-base font-extrabold text-white"
+            disabled={enviando}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-crit px-5 text-base font-extrabold text-white disabled:opacity-60"
           >
             <Megaphone className="size-5" aria-hidden="true" />
-            Emitir alerta
+            {enviando ? 'Emitindo…' : 'Emitir alerta'}
           </button>
         </div>
       </form>
