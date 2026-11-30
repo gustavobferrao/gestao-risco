@@ -33,7 +33,8 @@ export function Overview({
   localizacao,
   onVerArea,
   chamado,
-  seguro,
+  avisoSeguro,
+  erroSeguro,
   onSeguro,
   onDesfazerSeguro,
   onVerChamado,
@@ -63,7 +64,8 @@ export function Overview({
         <CriticalAlertCard
           alerta={critico}
           abrigo={abrigo}
-          seguro={seguro}
+          avisoSeguro={avisoSeguro}
+          erro={erroSeguro}
           onSeguro={onSeguro}
           onDesfazer={onDesfazerSeguro}
         />

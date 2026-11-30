@@ -9,6 +9,7 @@ import {
   adaptarAreaRisco,
   adaptarOcorrencia,
   adaptarPedido,
+  adaptarAvisoSeguro,
   STATUS_PEDIDO_FRONT_PARA_API,
   marcarRecomendado,
 } from '@/lib/api/adapters'
@@ -233,5 +234,33 @@ export const pedidosService = {
     const status = PROXIMO_STATUS_PEDIDO[pedido.status]
     if (!status) return pedido
     return adaptarPedido(await api(`/api/pedidos-ajuda/${pedido.id}/status`, { metodo: 'PATCH', corpo: { status } }))
+  },
+}
+
+export const avisosSeguroService = {
+  /** Morador avisa que está seguro. Tudo opcional: mensagem, área, cidade e o alerta respondido. */
+  async avisar({ mensagem, areaId, codigoIbge, alertaId } = {}) {
+    const dados = await api('/api/avisos-seguro', {
+      metodo: 'POST',
+      corpo: { mensagem: mensagem || null, areaRiscoId: areaId ?? null, codigoIbge: codigoIbge ?? null, alertaId: alertaId ?? null },
+    })
+    return adaptarAvisoSeguro(dados)
+  },
+
+  /** Aviso ainda válido (últimas 24 h) do morador logado, ou null. */
+  async meu({ signal } = {}) {
+    const dados = await api('/api/avisos-seguro/meu', { signal })
+    return dados ? adaptarAvisoSeguro(dados) : null
+  },
+
+  /** Morador desfaz o aviso. */
+  desfazer(id) {
+    return api(`/api/avisos-seguro/${id}`, { metodo: 'DELETE' })
+  },
+
+  /** Agente: avisos da cidade nas últimas horas (padrão 24). */
+  async daCidade({ ibge, horas } = {}, { signal } = {}) {
+    const dados = await api('/api/avisos-seguro', { params: { ibge, horas }, signal })
+    return dados.map(adaptarAvisoSeguro)
   },
 }

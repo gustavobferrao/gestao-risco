@@ -1,6 +1,7 @@
 import { Building2, HandHelping, Home, Plus, TriangleAlert } from 'lucide-react'
 import { SelectField } from '@/components/agent/fields'
 import { HelpRequestQueue } from '@/components/agent/help-request-queue'
+import { SafeReports } from '@/components/agent/safe-reports'
 import { MetricCard } from '@/components/metric-card'
 import { useAuth } from '@/lib/auth-context'
 
@@ -18,6 +19,7 @@ export function AgentDashboard({
   filtrosPedidos,
   onFiltrosPedidos,
   areasDaCidade,
+  avisosReq,
   abrigos,
   cidadeAgente,
   onTrocarCidade,
@@ -110,6 +112,14 @@ export function AgentDashboard({
         areas={areasDaCidade}
         cidade={cidade}
         onAvancar={onAvancarPedido}
+      />
+
+      <SafeReports
+        avisos={avisosReq.dados ?? []}
+        carregando={avisosReq.carregando && !avisosReq.dados}
+        erro={avisosReq.erro}
+        onTentarNovamente={avisosReq.recarregar}
+        cidade={cidade}
       />
     </div>
   )
