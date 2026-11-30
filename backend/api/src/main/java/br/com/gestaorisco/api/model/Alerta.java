@@ -51,6 +51,10 @@ public class Alerta {
     @Column(name = "nivel_severidade", nullable = false, length = 10)
     private Severidade nivelSeveridade;
 
+    /** Instrução do agente para os moradores (script 11). Nula = frase padrão da severidade. */
+    @Column(name = "instrucao", length = 500)
+    private String instrucao;
+
     @Column(name = "data_emissao", nullable = false)
     private LocalDateTime dataEmissao;
 

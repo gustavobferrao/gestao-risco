@@ -38,7 +38,7 @@ class AlertaControllerTest {
 @Test
 void emitir_valido_retorna201(){
     var resposta = new AlertaResponse(10, "Risco de deslizamento",Severidade.CRITICO,
-    StatusAlerta.ATIVO,LocalDateTime.of(2026, 11, 23, 10, 0), 1, "Defesa Civil", List.of());
+    StatusAlerta.ATIVO,LocalDateTime.of(2026, 11, 23, 10, 0), 1, "Defesa Civil", List.of(), "Deixe a área agora.");
     when(alertaService.emitir(any(), eq(1))).thenReturn(resposta);
 
     assertThat(mvc.post().uri("/api/alertas")
@@ -90,7 +90,7 @@ void emitir_valido_retorna201(){
     @Test
     void alterarStatus_encerrar_retorna200() {
         var encerrado = new AlertaResponse(10, "Risco de deslizamento", Severidade.CRITICO,
-            StatusAlerta.ENCERRADO, LocalDateTime.of(2026, 11, 23, 10, 0), 1, "Defesa Civil", List.of());
+            StatusAlerta.ENCERRADO, LocalDateTime.of(2026, 11, 23, 10, 0), 1, "Defesa Civil", List.of(), "Deixe a área agora.");
         when(alertaService.alterarStatus(10, StatusAlerta.ENCERRADO, 1)).thenReturn(encerrado);
 
         assertThat(mvc.patch().uri("/api/alertas/10/status")

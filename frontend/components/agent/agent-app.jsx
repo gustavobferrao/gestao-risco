@@ -21,8 +21,8 @@ const INTERVALO_ATUALIZACAO_MS = 60 * 1000
 const INTERVALO_PEDIDOS_MS = 20 * 1000
 const FILTROS_PEDIDOS_INICIAIS = { status: 'ativos', areaId: '' }
 
-// a cidade (região) do agente filtra alertas: os simulados nesta tela entram sempre
-const alertaDaCidade = (a, ibge) => a.simulado || !ibge || a.areas.some((ar) => ar.codigoIbge === ibge)
+// a cidade (região) do agente filtra alertas
+const alertaDaCidade = (a, ibge) => !ibge || a.areas.some((ar) => ar.codigoIbge === ibge)
 
 export function AgentApp({ onLogout }) {
   const { usuario } = useAuth()
@@ -96,53 +96,29 @@ export function AgentApp({ onLogout }) {
     return () => clearInterval(id)
   }, [recarregarAlertas])
 
-  // Emitir/encerrar exigem X-Usuario-Id (etapa de autenticação). Até lá, essas ações
-  // ficam só na tela, por cima dos dados reais, marcadas como "simulado".
-  const [alertasSimulados, setAlertasSimulados] = useState([])
-  const [encerradosSimulados, setEncerradosSimulados] = useState(() => new Set())
-
-  const alertas = [
-    ...alertasSimulados,
-    ...(alertasReq.dados ?? []).map((a) => (encerradosSimulados.has(a.id) ? { ...a, status: 'resolvido', simulado: true } : a)),
-  ].filter((a) => alertaDaCidade(a, ibgeAgente))
+  const alertas = (alertasReq.dados ?? []).filter((a) => alertaDaCidade(a, ibgeAgente))
 
   const navegar = useCallback((destino) => {
     setView(destino)
     window.scrollTo({ top: 0 })
   }, [])
 
-  // areas: [{ id, nome }] — os ids já estão prontos para o areasRiscoIds do AlertaRequest
-  const emitirAlerta = ({ areas, tipo, severidade, instrucao }) => {
+  // areas: [{ id, nome }] — os ids vão no areasRiscoIds do AlertaRequest.
+  // Grava na API; se falhar, o erro sobe para o modal, que continua aberto com o que foi digitado.
+  const emitirAlerta = async ({ areas, tipo, severidade, instrucao }) => {
     const rotuloTipo = tiposEvento.find((t) => t.id === tipo)?.label ?? 'Outro'
-    const id = `simulado-${Date.now()}`
-    const local = areas.map((a) => a.nome).join(', ')
-    setAlertasSimulados((lista) => [
-      {
-        id,
-        tipo: rotuloTipo,
-        local,
-        areas,
-        nivel_severidade: severidade,
-        status: 'ativo',
-        minutosAtras: 0,
-        dataEmissao: new Date().toISOString(),
-        fonte: usuario.orgaoNome,
-        instrucao,
-        simulado: true,
-      },
-      ...lista,
-    ])
+    await alertasService.emitir({ tipo: rotuloTipo, severidade, areasIds: areas.map((a) => a.id), instrucao })
     setModalAlerta(null)
-    setAviso(`Alerta de ${rotuloTipo.toLowerCase()} para ${local} criado só nesta tela (ainda não é salvo na API).`)
+    setAviso(`Alerta de ${rotuloTipo.toLowerCase()} emitido para ${areas.map((a) => a.nome).join(', ')}.`)
+    recarregarAlertas()
     navegar('alertas')
   }
 
-  const encerrarAlerta = (id) => {
-    if (alertasSimulados.some((a) => a.id === id)) {
-      setAlertasSimulados((lista) => lista.map((a) => (a.id === id ? { ...a, status: 'resolvido' } : a)))
-      return
-    }
-    setEncerradosSimulados((atual) => new Set(atual).add(id))
+  // o erro (ex.: alerta de outro órgão) sobe para o item, que mostra a mensagem
+  const encerrarAlerta = async (alerta) => {
+    await alertasService.encerrar(alerta.id)
+    setAviso(`Alerta de ${alerta.tipo.toLowerCase()} em ${alerta.local} encerrado.`)
+    recarregarAlertas()
   }
 
   const abrirModal = (inicial = null) => setModalAlerta({ inicial })
@@ -186,6 +162,7 @@ export function AgentApp({ onLogout }) {
             onTentarNovamente={alertasReq.recarregar}
             onNovoAlerta={() => abrirModal()}
             onEncerrar={encerrarAlerta}
+            orgaoId={usuario?.orgaoId}
             onVerArea={verArea}
             cidade={cidadeAgente.cidade}
           />
@@ -199,7 +176,12 @@ export function AgentApp({ onLogout }) {
       {modalArea}
 
       {modalAlerta && (
-        <NewAlertModal inicial={modalAlerta.inicial} onEmitir={emitirAlerta} onFechar={() => setModalAlerta(null)} />
+        <NewAlertModal
+          inicial={modalAlerta.inicial}
+          cidade={nomeCidadeAgente}
+          onEmitir={emitirAlerta}
+          onFechar={() => setModalAlerta(null)}
+        />
       )}
     </div>
   )
