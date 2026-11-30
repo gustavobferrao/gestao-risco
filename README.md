@@ -93,7 +93,8 @@ gestao-risco/
 │   ├── 08_simulacao_centro_cidades.sql # 7º: riscos, alertas e abrigos de simulação perto do centro das cidades
 │   ├── 09_pedidos_ajuda_cidade.sql # 8º: pedido de ajuda com cidade e horários do atendimento
 │   ├── 10_aviso_seguro.sql         # 9º: aviso de "estou seguro" dos moradores
-│   └── 11_instrucao_alerta.sql     # 10º: instrução escrita pelo agente no alerta
+│   ├── 11_instrucao_alerta.sql     # 10º: instrução escrita pelo agente no alerta
+│   └── 12_views_triggers_procedures.sql # 11º: views de relatório, triggers de auditoria/regras e procedures
 │
 ├── backend/api/
 │   ├── src/main/java/br/com/gestaorisco/api/
@@ -145,6 +146,7 @@ mysql -u root -p gestao_riscos < database/08_simulacao_centro_cidades.sql
 mysql -u root -p gestao_riscos < database/09_pedidos_ajuda_cidade.sql
 mysql -u root -p gestao_riscos < database/10_aviso_seguro.sql
 mysql -u root -p gestao_riscos < database/11_instrucao_alerta.sql
+mysql -u root -p --default-character-set=utf8mb4 gestao_riscos < database/12_views_triggers_procedures.sql
 ```
 
 > O `06_somente_cidades_atendidas.sql` apaga, sem volta, os registros de cidades fora do escopo (Santos, Ubatuba, Franco da Rocha, Cubatão, Blumenau e Porto Alegre). Num banco que já tem dados, faça um `mysqldump` antes e rode-o uma vez só.
@@ -158,6 +160,8 @@ mysql -u root -p gestao_riscos < database/11_instrucao_alerta.sql
 > O `10_aviso_seguro.sql` roda uma vez só: cria a tabela dos avisos de "estou seguro", que o agente vê no painel.
 >
 > O `11_instrucao_alerta.sql` roda uma vez só: guarda no alerta a instrução que o agente escreve para os moradores.
+>
+> O `12_views_triggers_procedures.sql` cria a tabela `auditoria`, 12 views de relatório (`vw_*`), 22 triggers de regra de negócio e auditoria (`trg_*`) e 13 stored procedures (`sp_*`). Pode rodar de novo: recria os objetos e mantém a auditoria. Precisa de um cliente que entenda `DELIMITER` (mysql CLI, Workbench ou DBeaver em modo script).
 
 > ⚠️ O primeiro script começa com `DROP DATABASE IF EXISTS gestao_riscos`: ele **apaga** o banco, se já existir. O `04_usuarios_teste.sql` é só para desenvolvimento e **não deve ser rodado em produção**.
 
