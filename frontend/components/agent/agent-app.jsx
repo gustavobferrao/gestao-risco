@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AgentAlertList } from '@/components/agent/agent-alert-list'
 import { AgentDashboard } from '@/components/agent/agent-dashboard'
 import { AgentNavbar } from '@/components/agent/agent-navbar'
@@ -8,30 +8,77 @@ import { HistoryList } from '@/components/agent/history-list'
 import { NewAlertModal } from '@/components/agent/new-alert-modal'
 import { ShelterList } from '@/components/agent/shelter-list'
 import { ForecastPage } from '@/components/forecast-page'
-import { abrigosService, alertasService } from '@/lib/api/services'
+import { abrigosService, alertasService, areasRiscoService, pedidosService } from '@/lib/api/services'
 import { useApi } from '@/lib/api/use-api'
 import { useAuth } from '@/lib/auth-context'
 import { TeamPage } from '@/components/agent/team-page'
 import { useCidadeDoAgente } from '@/lib/use-cidade-agente'
 import { useDetalheArea } from '@/lib/use-detalhe-area'
-// pedidos do agente: ainda mock (a fila real fica para a fase de pedidos de ajuda)
-import { pedidosIniciais, statusPedido, tiposEvento } from '@/lib/agent-data'
+import { tiposEvento } from '@/lib/agent-data'
 
 const INTERVALO_ATUALIZACAO_MS = 60 * 1000
+// pedidos de ajuda chegam a qualquer momento: a fila atualiza mais rápido
+const INTERVALO_PEDIDOS_MS = 20 * 1000
+const FILTROS_PEDIDOS_INICIAIS = { status: 'ativos', areaId: '' }
+
+// a cidade (região) do agente filtra alertas: os simulados nesta tela entram sempre
+const alertaDaCidade = (a, ibge) => a.simulado || !ibge || a.areas.some((ar) => ar.codigoIbge === ibge)
 
 export function AgentApp({ onLogout }) {
   const { usuario } = useAuth()
   const { verArea, modalArea } = useDetalheArea()
   const [view, setView] = useState('painel')
-  const [pedidos, setPedidos] = useState(pedidosIniciais)
   const [modalAlerta, setModalAlerta] = useState(null)
   const [aviso, setAviso] = useState('')
 
   const alertasReq = useApi((signal) => alertasService.listar({}, { signal }), [])
 
-  // cidade em que o agente trabalha (a mesma da previsão) e os abrigos ativos dela
-  const cidadeAgente = useCidadeDoAgente()
+  // cidade (região) em que o agente trabalha: filtra pedidos, alertas, histórico, abrigos e previsão.
+  // Sem escolha salva, é a cidade do órgão dele.
+  const cidadeAgente = useCidadeDoAgente(true, usuario?.orgaoCodigoIbge)
   const ibgeAgente = cidadeAgente.cidade?.codigoIbge
+  const nomeCidadeAgente = cidadeAgente.cidade?.nome
+
+  // pedidos de ajuda da cidade: a fila (com filtros) e o total em aberto para o card do painel
+  const [filtrosPedidos, setFiltrosPedidos] = useState(FILTROS_PEDIDOS_INICIAIS)
+  const trocarCidade = (codigo) => {
+    cidadeAgente.escolher(codigo)
+    setFiltrosPedidos((f) => ({ ...f, areaId: '' })) // a área é da cidade anterior
+  }
+  const pedidosReq = useApi(
+    (signal) =>
+      ibgeAgente
+        ? pedidosService.fila({ status: filtrosPedidos.status, ibge: ibgeAgente, areaId: filtrosPedidos.areaId || undefined }, { signal })
+        : Promise.resolve([]),
+    [ibgeAgente, filtrosPedidos.status, filtrosPedidos.areaId],
+  )
+  const emAbertoReq = useApi(
+    (signal) => (ibgeAgente ? pedidosService.fila({ status: 'ativos', ibge: ibgeAgente }, { signal }) : Promise.resolve([])),
+    [ibgeAgente],
+  )
+  const recarregarPedidos = pedidosReq.recarregar
+  const recarregarEmAberto = emAbertoReq.recarregar
+  useEffect(() => {
+    const id = setInterval(() => {
+      recarregarPedidos()
+      recarregarEmAberto()
+    }, INTERVALO_PEDIDOS_MS)
+    return () => clearInterval(id)
+  }, [recarregarPedidos, recarregarEmAberto])
+
+  const avancarPedido = async (pedido) => {
+    await pedidosService.avancar(pedido)
+    recarregarPedidos()
+    recarregarEmAberto()
+  }
+
+  // áreas de risco da cidade, para o filtro da fila
+  const areasReq = useApi((signal) => areasRiscoService.listar({}, { signal }), [])
+  const areasDaCidade = useMemo(
+    () => (areasReq.dados ?? []).filter((a) => a.localidade === nomeCidadeAgente),
+    [areasReq.dados, nomeCidadeAgente],
+  )
+
   const abrigosReq = useApi(
     (signal) => (ibgeAgente ? abrigosService.doAgente({ ibge: ibgeAgente, situacao: 'ATIVO' }, { signal }) : Promise.resolve([])),
     [ibgeAgente],
@@ -50,23 +97,12 @@ export function AgentApp({ onLogout }) {
   const alertas = [
     ...alertasSimulados,
     ...(alertasReq.dados ?? []).map((a) => (encerradosSimulados.has(a.id) ? { ...a, status: 'resolvido', simulado: true } : a)),
-  ]
+  ].filter((a) => alertaDaCidade(a, ibgeAgente))
 
   const navegar = useCallback((destino) => {
     setView(destino)
     window.scrollTo({ top: 0 })
   }, [])
-
-  const avancarPedido = (protocolo) => {
-    setPedidos((lista) =>
-      lista.map((p) => {
-        if (p.protocolo !== protocolo) return p
-        const indice = statusPedido.findIndex((s) => s.id === p.status)
-        const proximo = statusPedido[Math.min(indice + 1, statusPedido.length - 1)]
-        return { ...p, status: proximo.id }
-      }),
-    )
-  }
 
   // areas: [{ id, nome }] — os ids já estão prontos para o areasRiscoIds do AlertaRequest
   const emitirAlerta = ({ areas, tipo, severidade, instrucao }) => {
@@ -117,9 +153,17 @@ export function AgentApp({ onLogout }) {
           <AgentDashboard
             alertas={alertas}
             carregandoAlertas={alertasReq.carregando && !alertasReq.dados}
-            pedidos={pedidos}
+            pedidosReq={pedidosReq}
+            emAberto={emAbertoReq.dados ?? []}
+            filtrosPedidos={filtrosPedidos}
+            onFiltrosPedidos={(f) => {
+              setFiltrosPedidos(f)
+              recarregarEmAberto()
+            }}
+            areasDaCidade={areasDaCidade}
             abrigos={abrigosReq.dados ?? []}
-            cidade={cidadeAgente.cidade}
+            cidadeAgente={cidadeAgente}
+            onTrocarCidade={trocarCidade}
             onAvancarPedido={avancarPedido}
             onNovoAlerta={() => abrirModal()}
             onVerAlertas={() => navegar('alertas')}
@@ -135,10 +179,11 @@ export function AgentApp({ onLogout }) {
             onNovoAlerta={() => abrirModal()}
             onEncerrar={encerrarAlerta}
             onVerArea={verArea}
+            cidade={cidadeAgente.cidade}
           />
         )}
         {view === 'abrigos' && <ShelterList cidadeAgente={cidadeAgente} onAlterado={abrigosReq.recarregar} />}
-        {view === 'historico' && <HistoryList alertas={alertas} onVerArea={verArea} />}
+        {view === 'historico' && <HistoryList alertas={alertas} cidade={cidadeAgente.cidade} onVerArea={verArea} />}
         {view === 'previsao' && <ForecastPage perfil="agente" onEmitirPreventivo={abrirModal} />}
         {view === 'equipe' && <TeamPage />}
       </main>

@@ -12,7 +12,8 @@ const CHAVE_STORAGE = 'safezone.usuario'
 const AuthContext = createContext(null)
 
 function iniciaisDe(nome = '') {
-  const partes = nome.trim().split(/\s+/).filter(Boolean)
+  // só palavras que começam com letra: "Ana (teste)" vira "A", não "A("
+  const partes = nome.trim().split(/\s+/).filter((p) => /^\p{L}/u.test(p))
   const primeira = partes[0]?.[0] ?? ''
   const ultima = partes.length > 1 ? partes.at(-1)[0] : ''
   return (primeira + ultima).toUpperCase()
@@ -28,6 +29,7 @@ function paraSessao(u) {
     perfil: u.perfil, // 'CIDADAO' | 'AGENTE' (vem do banco, nunca da tela)
     orgaoId: u.orgaoId,
     orgaoNome: u.orgaoNome,
+    orgaoCodigoIbge: u.orgaoCodigoIbge ?? null, // cidade do órgão (região do agente)
     iniciais: iniciaisDe(u.nome),
     agente: u.perfil === 'AGENTE',
   }

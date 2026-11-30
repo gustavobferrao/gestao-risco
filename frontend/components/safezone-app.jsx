@@ -14,27 +14,22 @@ import { SOSButton } from '@/components/sos-button'
 import { SignupFlow } from '@/components/signup/signup-flow'
 import { resumoPets } from '@/components/pet-toggle-fields'
 import { areaDoAlertaMaisGrave, medirAPartirDe } from '@/lib/api/adapters'
-import { abrigosService, alertasService, enderecoService } from '@/lib/api/services'
+import { abrigosService, alertasService, enderecoService, pedidosService } from '@/lib/api/services'
 import { useApi } from '@/lib/api/use-api'
 import { useAuth } from '@/lib/auth-context'
 import { useDetalheArea } from '@/lib/use-detalhe-area'
 import { useAlertasDispensados } from '@/lib/use-alertas-dispensados'
 import { useLocalizacao } from '@/lib/use-localizacao'
-// pedido de ajuda depende do usuário logado: continua mockado até a etapa de autenticação
-import { chamadoInicial } from '@/lib/mock-data'
 
 const INTERVALO_ATUALIZACAO_MS = 60 * 1000
+// o chamado muda quando o agente atende: atualiza mais rápido que os alertas
+const INTERVALO_CHAMADO_MS = 20 * 1000
 // abrigos ativos da cidade: o bastante para achar o mais perto da área do alerta
 const LIMITE_ABRIGOS = 50
 const AGUARDANDO = new Promise(() => {})
 
-function horaAgora() {
-  return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-}
-
 function Dashboard({ onLogout }) {
   const [view, setView] = useState('overview')
-  const [chamado, setChamado] = useState(chamadoInicial)
   const [seguro, setSeguro] = useState(false)
   const { verArea, modalArea } = useDetalheArea()
   const { usuario } = useAuth()
@@ -59,6 +54,19 @@ function Dashboard({ onLogout }) {
     },
     [ibge, semLocal],
   )
+
+  // pedidos de ajuda do morador (o SOS grava na API; o agente atende na fila dele)
+  const pedidosReq = useApi((signal) => pedidosService.meus({ signal }), [])
+  const recarregarPedidos = pedidosReq.recarregar
+  useEffect(() => {
+    const id = setInterval(recarregarPedidos, INTERVALO_CHAMADO_MS)
+    return () => clearInterval(id)
+  }, [recarregarPedidos])
+  const pedidos = pedidosReq.dados ?? []
+  // "Meu chamado" mostra o pedido em aberto mais recente; sem nenhum, o último encerrado
+  const chamadoAtivo = pedidos.find((p) => p.ativo) ?? null
+  const chamado = chamadoAtivo ?? pedidos[0] ?? null
+  const pedidosAtivos = pedidos.filter((p) => p.ativo).length
 
   // alertas são críticos: atualiza periodicamente sem recarregar a página
   const recarregarAlertas = alertasReq.recarregar
@@ -104,28 +112,33 @@ function Dashboard({ onLogout }) {
     window.scrollTo({ top: 0 })
   }, [])
 
-  const abrirChamado = useCallback(({ tipo, descricao, localizacao, pets }) => {
-    const hora = horaAgora()
-    const protocolo = `#${Math.floor(1000 + Math.random() * 9000)}`
-    if (tipo === 'seguro') {
-      setSeguro(true)
-      return protocolo
-    }
-    const petsTexto = resumoPets(pets)
-    setChamado({
-      protocolo,
-      tipo,
-      pets,
-      descricao: petsTexto ? `${descricao} · Com ${petsTexto}` : descricao,
-      localizacao,
-      aberto_em: hora,
-      etapaAtual: 0,
-      horarios: [hora, null, null],
-    })
-    return protocolo
-  }, [])
+  // Grava o pedido na API e devolve o protocolo. "Estou seguro" só marca na tela.
+  // Em erro, a promessa é rejeitada e o diálogo do SOS mostra a mensagem.
+  const abrirChamado = useCallback(
+    async ({ tipo, descricao, areaId, pets }) => {
+      if (tipo === 'seguro') {
+        setSeguro(true)
+        return null
+      }
+      const petsTexto = resumoPets(pets)
+      const pedido = await pedidosService.abrir({
+        descricao: petsTexto ? `${descricao} · Com ${petsTexto}` : descricao,
+        areaId,
+        codigoIbge: ibge,
+      })
+      recarregarPedidos()
+      return pedido.protocolo
+    },
+    [ibge, recarregarPedidos],
+  )
 
-  const pedidosAtivos = chamado && chamado.etapaAtual < 2 ? 1 : 0
+  const cancelarChamado = useCallback(
+    async (id) => {
+      await pedidosService.cancelar(id)
+      recarregarPedidos()
+    },
+    [recarregarPedidos],
+  )
 
   return (
     <div className="min-h-screen bg-bg text-ink">
@@ -141,7 +154,7 @@ function Dashboard({ onLogout }) {
             abrigosReq={abrigosReq}
             localizacao={localizacao}
             onVerArea={verArea}
-            chamado={chamado}
+            chamado={chamadoAtivo}
             seguro={seguro}
             onSeguro={() => setSeguro(true)}
             onDesfazerSeguro={() => setSeguro(false)}
@@ -153,7 +166,14 @@ function Dashboard({ onLogout }) {
         )}
         {view === 'forecast' && <ForecastPage perfil="morador" localizacao={localizacao} />}
         {view === 'claim' && (
-          <ClaimPage chamado={chamado} onCancelar={() => setChamado(null)} onAbrirSOS={() => document.querySelector('[data-sos]')?.click()} />
+          <ClaimPage
+            chamado={chamado}
+            carregando={pedidosReq.carregando && !pedidosReq.dados}
+            erro={pedidosReq.erro}
+            onTentarNovamente={recarregarPedidos}
+            onCancelar={cancelarChamado}
+            onAbrirSOS={() => document.querySelector('[data-sos]')?.click()}
+          />
         )}
         {view === 'prefs' && <PreferencesPage enderecoReq={enderecoReq} />}
       </main>

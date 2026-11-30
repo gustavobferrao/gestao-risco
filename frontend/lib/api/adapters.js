@@ -133,6 +133,7 @@ export function adaptarOcorrencia(o, area) {
     categoria: o.classificacao, // Hidrológico, Geológico, Meteorológico, Climatológico
     titulo: o.evento,
     area: area.nome,
+    cidade: area.localidade, // nome da cidade da área (filtro por região do agente)
     areas: [{ id: area.id, nome: area.nome }],
     nivel: area.nivel, // a ocorrência não tem nível próprio: usa o da área
   }
@@ -215,4 +216,61 @@ export function medirAPartirDe(abrigos, area) {
 export function marcarRecomendado(abrigos) {
   const indice = abrigos.findIndex((a) => a.vagas_disponiveis > 0)
   return abrigos.map((a, i) => (i === indice ? { ...a, recomendado: true } : a))
+}
+
+// Status do pedido de ajuda (API) -> chave do front (lib/mock-data.js#etapasChamado)
+export const STATUS_PEDIDO_API_PARA_FRONT = {
+  ABERTO: 'recebido',
+  EM_ATENDIMENTO: 'atendimento',
+  CONCLUIDO: 'concluido',
+  CANCELADO: 'cancelado',
+}
+export const STATUS_PEDIDO_FRONT_PARA_API = Object.fromEntries(
+  Object.entries(STATUS_PEDIDO_API_PARA_FRONT).map(([api, front]) => [front, api]),
+)
+const ETAPA_PEDIDO = { recebido: 0, atendimento: 1, concluido: 2, cancelado: -1 }
+
+/** "14:21" se for hoje; "28/11 14:21" se for outro dia. */
+export function horaCurta(dataIso) {
+  if (!dataIso) return null
+  const d = new Date(dataIso)
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  if (d.toDateString() === new Date().toDateString()) return hora
+  return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${hora}`
+}
+
+/** PedidoAjudaResponse -> chamado do front (morador) e item da fila (agente) */
+export function adaptarPedido(p) {
+  const status = STATUS_PEDIDO_API_PARA_FRONT[p.status] ?? 'recebido'
+  const localizacao = p.areaRiscoNome
+    ? [p.areaRiscoNome, p.cidade].filter(Boolean).join(', ')
+    : p.cidade
+      ? `Outro lugar em ${p.cidade}`
+      : 'Local não informado'
+  return {
+    id: p.id,
+    protocolo: `#${p.id}`,
+    status,
+    ativo: status === 'recebido' || status === 'atendimento',
+    descricao: p.descricao,
+    localizacao,
+    areaId: p.areaRiscoId,
+    areaNome: p.areaRiscoNome,
+    codigoIbge: p.codigoIbge,
+    cidade: p.cidade,
+    solicitante: p.usuarioNome,
+    telefone: p.usuarioTelefone,
+    dataSolicitacao: p.dataHoraSolicitacao,
+    minutosAtras: minutosDesde(p.dataHoraSolicitacao),
+    aberto_em: horaCurta(p.dataHoraSolicitacao),
+    horario: horaCurta(p.dataHoraSolicitacao),
+    etapaAtual: ETAPA_PEDIDO[status],
+    // horário de cada etapa: recebido, em atendimento, concluído
+    horarios: [
+      horaCurta(p.dataHoraSolicitacao),
+      horaCurta(p.dataHoraAtendimento),
+      status === 'concluido' ? horaCurta(p.dataHoraEncerramento) : null,
+    ],
+    encerrado_em: horaCurta(p.dataHoraEncerramento),
+  }
 }

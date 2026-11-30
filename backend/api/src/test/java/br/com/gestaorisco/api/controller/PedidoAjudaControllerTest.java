@@ -38,7 +38,8 @@ class PedidoAjudaControllerTest {
             15, "Água entrando em casa, preciso sair com duas crianças", StatusPedido.ABERTO,
             LocalDateTime.of(2026, 11, 23, 14, 0),
             new BigDecimal("-23.704500"), new BigDecimal("-46.783200"),
-            1, "Morro do Socó", 7, "Maria Silva");
+            1, "Morro do Socó", 7, "Maria Silva",
+            "11987654321", "3550308", "São Paulo", null, null);
 
     // 1) caminho feliz: 201, status ABERTO e usuário do header repassado
     @Test
@@ -179,29 +180,42 @@ class PedidoAjudaControllerTest {
 
     // ---- agente: GET /api/pedidos-ajuda?status= ----
 
-    // 7) fila sem filtro: status chega null (o service aplica ABERTO)
+    // 7) fila sem filtro: status, cidade e área chegam null (o service traz os pedidos em aberto)
     @Test
     void fila_semStatus_repassaNull() {
-        when(pedidoAjudaService.fila(null, 1)).thenReturn(List.of(PEDIDO));
+        when(pedidoAjudaService.fila(null, null, null, 1)).thenReturn(List.of(PEDIDO));
 
         assertThat(mvc.get().uri("/api/pedidos-ajuda")
                 .header("X-Usuario-Id", 1))
             .hasStatus(HttpStatus.OK)
             .bodyJson().extractingPath("$[0].id").isEqualTo(15);
 
-        verify(pedidoAjudaService).fila(null, 1);
+        verify(pedidoAjudaService).fila(null, null, null, 1);
     }
 
     // 8) fila filtrada por status
     @Test
     void fila_comStatus_repassaParaService() {
-        when(pedidoAjudaService.fila(StatusPedido.EM_ATENDIMENTO, 1)).thenReturn(List.of());
+        when(pedidoAjudaService.fila(StatusPedido.EM_ATENDIMENTO, null, null, 1)).thenReturn(List.of());
 
         assertThat(mvc.get().uri("/api/pedidos-ajuda?status=EM_ATENDIMENTO")
                 .header("X-Usuario-Id", 1))
             .hasStatus(HttpStatus.OK);
 
-        verify(pedidoAjudaService).fila(StatusPedido.EM_ATENDIMENTO, 1);
+        verify(pedidoAjudaService).fila(StatusPedido.EM_ATENDIMENTO, null, null, 1);
+    }
+
+    // 8b) filtros de cidade e área chegam ao service
+    @Test
+    void fila_comCidadeEArea_repassaParaService() {
+        when(pedidoAjudaService.fila(null, "3303906", 9, 1)).thenReturn(List.of(PEDIDO));
+
+        assertThat(mvc.get().uri("/api/pedidos-ajuda?ibge=3303906&areaRiscoId=9")
+                .header("X-Usuario-Id", 1))
+            .hasStatus(HttpStatus.OK)
+            .bodyJson().extractingPath("$[0].cidade").isEqualTo("São Paulo");
+
+        verify(pedidoAjudaService).fila(null, "3303906", 9, 1);
     }
 
     // 9) status inexistente na query: 400, service nem é chamado
@@ -217,7 +231,7 @@ class PedidoAjudaControllerTest {
     // 10) cidadão tentando ver a fila: 403
     @Test
     void fila_cidadao_retorna403() {
-        when(pedidoAjudaService.fila(null, 7))
+        when(pedidoAjudaService.fila(null, null, null, 7))
             .thenThrow(new AcessoNegadoException("Operação permitida apenas para agentes."));
 
         assertThat(mvc.get().uri("/api/pedidos-ajuda")
@@ -232,7 +246,8 @@ class PedidoAjudaControllerTest {
     void alterarStatus_emAtendimento_retorna200() {
         var emAtendimento = new PedidoAjudaResponse(
                 15, PEDIDO.descricao(), StatusPedido.EM_ATENDIMENTO, PEDIDO.dataHoraSolicitacao(),
-                PEDIDO.latitude(), PEDIDO.longitude(), 1, "Morro do Socó", 7, "Maria Silva");
+                PEDIDO.latitude(), PEDIDO.longitude(), 1, "Morro do Socó", 7, "Maria Silva",
+                "11987654321", "3550308", "São Paulo", LocalDateTime.of(2026, 11, 23, 14, 5), null);
         when(pedidoAjudaService.alterarStatus(15, StatusPedido.EM_ATENDIMENTO, 1)).thenReturn(emAtendimento);
 
         assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/status")
@@ -301,6 +316,32 @@ class PedidoAjudaControllerTest {
                 .content("""
                     {"status":"CANCELADO"}
                     """))
+            .hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    // ---- cidadão: PATCH /api/pedidos-ajuda/{id}/cancelar ----
+
+    // 16) o morador cancela o próprio pedido
+    @Test
+    void cancelar_dono_retorna200() {
+        var cancelado = new PedidoAjudaResponse(
+                15, PEDIDO.descricao(), StatusPedido.CANCELADO, PEDIDO.dataHoraSolicitacao(),
+                PEDIDO.latitude(), PEDIDO.longitude(), 1, "Morro do Socó", 7, "Maria Silva",
+                "11987654321", "3550308", "São Paulo", null, LocalDateTime.of(2026, 11, 23, 14, 10));
+        when(pedidoAjudaService.cancelar(15, 7)).thenReturn(cancelado);
+
+        assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/cancelar").header("X-Usuario-Id", 7))
+            .hasStatus(HttpStatus.OK)
+            .bodyJson().extractingPath("$.status").isEqualTo("CANCELADO");
+    }
+
+    // 17) pedido de outra pessoa: 403
+    @Test
+    void cancelar_outroUsuario_retorna403() {
+        when(pedidoAjudaService.cancelar(15, 8))
+            .thenThrow(new AcessoNegadoException("Só quem abriu o pedido pode cancelá-lo."));
+
+        assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/cancelar").header("X-Usuario-Id", 8))
             .hasStatus(HttpStatus.FORBIDDEN);
     }
 }

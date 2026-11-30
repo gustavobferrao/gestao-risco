@@ -44,7 +44,8 @@ function EstadoVazio({ semEventos }) {
   )
 }
 
-export function HistoryList({ alertas, onVerArea }) {
+/** alertas já vêm filtrados pela cidade do agente; as ocorrências são filtradas aqui. */
+export function HistoryList({ alertas, cidade, onVerArea }) {
   const [tipo, setTipo] = useState(TODOS)
   const [periodo, setPeriodo] = useState(90)
 
@@ -65,10 +66,10 @@ export function HistoryList({ alertas, onVerArea }) {
 
   const eventos = useMemo(
     () => [
-      ...(ocorrenciasReq.dados ?? []),
+      ...(ocorrenciasReq.dados ?? []).filter((o) => !cidade || o.cidade === cidade.nome),
       ...alertas.filter((a) => a.status !== 'cancelado').map(alertaComoHistorico),
     ],
-    [ocorrenciasReq.dados, alertas],
+    [ocorrenciasReq.dados, alertas, cidade],
   )
 
   const filtrados = useMemo(
@@ -119,7 +120,10 @@ export function HistoryList({ alertas, onVerArea }) {
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="text-3xl font-extrabold">Histórico</h1>
-        <p className="text-base text-ink2">Eventos climáticos e alertas já emitidos, do mais recente ao mais antigo.</p>
+        <p className="text-base text-ink2">
+          Eventos climáticos e alertas já emitidos{cidade ? ` em ${cidade.nome}` : ''}, do mais recente ao mais antigo. A
+          cidade é a escolhida no Painel.
+        </p>
       </div>
 
       <div className="flex flex-col gap-3 rounded-2xl border-2 border-line bg-surface p-4">

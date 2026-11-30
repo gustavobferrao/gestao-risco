@@ -1,4 +1,5 @@
 import { Building2, HandHelping, Home, Plus, TriangleAlert } from 'lucide-react'
+import { SelectField } from '@/components/agent/fields'
 import { HelpRequestQueue } from '@/components/agent/help-request-queue'
 import { MetricCard } from '@/components/metric-card'
 import { useAuth } from '@/lib/auth-context'
@@ -12,9 +13,14 @@ function legendaAlertas(alertas, carregando) {
 export function AgentDashboard({
   alertas,
   carregandoAlertas = false,
-  pedidos,
+  pedidosReq,
+  emAberto,
+  filtrosPedidos,
+  onFiltrosPedidos,
+  areasDaCidade,
   abrigos,
-  cidade,
+  cidadeAgente,
+  onTrocarCidade,
   onAvancarPedido,
   onNovoAlerta,
   onVerAlertas,
@@ -22,7 +28,9 @@ export function AgentDashboard({
 }) {
   const { usuario } = useAuth()
   const ativos = alertas.filter((a) => a.status === 'ativo').length
-  const pendentes = pedidos.filter((p) => p.status === 'recebido').length
+  const { cidade, cidades } = cidadeAgente
+  const pendentes = emAberto.filter((p) => p.status === 'recebido').length
+  const emAtendimento = emAberto.filter((p) => p.status === 'atendimento').length
   const comVagas = abrigos.filter((a) => a.vagas_disponiveis > 0)
   const totalVagas = comVagas.reduce((soma, a) => soma + a.vagas_disponiveis, 0)
 
@@ -35,7 +43,17 @@ export function AgentDashboard({
             {usuario.orgaoNome}
           </p>
           <h1 className="text-3xl font-extrabold">Painel do agente</h1>
-          <p className="text-base text-ink2">Acompanhe alertas, pedidos de ajuda e abrigos em tempo real.</p>
+          <p className="text-base text-ink2">Acompanhe alertas, pedidos de ajuda e abrigos da sua região.</p>
+          {cidades.length > 0 && (
+            <SelectField
+              id="painel-regiao"
+              label="Região"
+              value={cidade?.codigoIbge ?? ''}
+              onChange={(e) => onTrocarCidade(e.target.value)}
+              options={cidades.map((c) => ({ value: c.codigoIbge, label: `${c.nome} (${c.uf})` }))}
+              className="mt-3 sm:w-72"
+            />
+          )}
         </div>
         <button
           type="button"
@@ -60,7 +78,13 @@ export function AgentDashboard({
         <MetricCard
           rotulo="Pedidos de ajuda pendentes"
           valor={pendentes}
-          legenda={pendentes > 0 ? 'Aguardando atendimento' : 'Nenhum pedido na fila'}
+          legenda={
+            pendentes > 0
+              ? `Aguardando atendimento${emAtendimento ? ` · ${emAtendimento} em atendimento` : ''}`
+              : emAtendimento
+                ? `${emAtendimento} em atendimento`
+                : 'Nenhum pedido na fila'
+          }
           Icon={HandHelping}
           tom="ajuda"
           destaque={pendentes > 0}
@@ -76,7 +100,17 @@ export function AgentDashboard({
         />
       </div>
 
-      <HelpRequestQueue pedidos={pedidos} onAvancar={onAvancarPedido} />
+      <HelpRequestQueue
+        pedidos={pedidosReq.dados ?? []}
+        carregando={pedidosReq.carregando && !pedidosReq.dados}
+        erro={pedidosReq.erro}
+        onTentarNovamente={pedidosReq.recarregar}
+        filtros={filtrosPedidos}
+        onFiltros={onFiltrosPedidos}
+        areas={areasDaCidade}
+        cidade={cidade}
+        onAvancar={onAvancarPedido}
+      />
     </div>
   )
 }
