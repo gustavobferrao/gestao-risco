@@ -44,13 +44,23 @@ public class PedidoAjudaController {
         return pedidoAjudaService.meus(usuarioId);
     }
 
+    // o morador cancela o próprio pedido (ABERTO ou EM_ATENDIMENTO)
+    @PatchMapping("/{id}/cancelar")
+    public PedidoAjudaResponse cancelar(@PathVariable Integer id,
+                                        @RequestHeader("X-Usuario-Id") Integer usuarioId) {
+        return pedidoAjudaService.cancelar(id, usuarioId);
+    }
+
     // ---- agente ----
 
-    // sem status, o service usa ABERTO; status inexistente vira 400 pelo GlobalExceptionHandler
+    // sem status, traz ABERTO e EM_ATENDIMENTO; status inexistente vira 400 pelo GlobalExceptionHandler.
+    // ibge (cidade) e areaRiscoId são filtros opcionais.
     @GetMapping
     public List<PedidoAjudaResponse> fila(@RequestParam(required = false) StatusPedido status,
+                                          @RequestParam(required = false) String ibge,
+                                          @RequestParam(required = false) Integer areaRiscoId,
                                           @RequestHeader("X-Usuario-Id") Integer usuarioId) {
-        return pedidoAjudaService.fila(status, usuarioId);
+        return pedidoAjudaService.fila(status, ibge, areaRiscoId, usuarioId);
     }
 
     // transições permitidas (ABERTO -> EM_ATENDIMENTO -> CONCLUIDO, ou CANCELADO) ficam no service

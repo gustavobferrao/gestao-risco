@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -24,10 +25,12 @@ import br.com.gestaorisco.api.exception.AcessoNegadoException;
 import br.com.gestaorisco.api.exception.RecursoNaoEncontradoException;
 import br.com.gestaorisco.api.exception.RegraNegocioException;
 import br.com.gestaorisco.api.model.AreaRisco;
+import br.com.gestaorisco.api.model.Localidade;
 import br.com.gestaorisco.api.model.PedidoAjuda;
 import br.com.gestaorisco.api.model.Usuario;
 import br.com.gestaorisco.api.model.enums.StatusPedido;
 import br.com.gestaorisco.api.repository.AreaRiscoRepository;
+import br.com.gestaorisco.api.repository.LocalidadeRepository;
 import br.com.gestaorisco.api.repository.PedidoAjudaRepository;
 import br.com.gestaorisco.api.service.PedidoAjudaService;
 import br.com.gestaorisco.api.service.UsuarioService;
@@ -37,6 +40,7 @@ class PedidoAjudaServiceTest {
 
     @Mock PedidoAjudaRepository pedidoAjudaRepository;
     @Mock AreaRiscoRepository areaRiscoRepository;
+    @Mock LocalidadeRepository localidadeRepository;
     @Mock UsuarioService usuarioService;
 
     @InjectMocks PedidoAjudaService service;
@@ -212,25 +216,24 @@ class PedidoAjudaServiceTest {
 
     // ===================== fila =====================
 
-    // status nulo usa ABERTO como padrão
+    // status nulo traz os pedidos em aberto (ABERTO e EM_ATENDIMENTO)
     @Test
-    void fila_statusNulo_usaAberto(){
-        when(pedidoAjudaRepository.findByStatusOrderByDataHoraSolicitacaoAsc(StatusPedido.ABERTO))
+    void fila_statusNulo_trazEmAberto(){
+        when(pedidoAjudaRepository.fila(Set.of(StatusPedido.ABERTO, StatusPedido.EM_ATENDIMENTO), null, null))
             .thenReturn(List.of(pedido(StatusPedido.ABERTO)));
 
-        List<PedidoAjudaResponse> resp = service.fila(null, 1);
+        List<PedidoAjudaResponse> resp = service.fila(null, null, null, 1);
 
         assertThat(resp).hasSize(1);
-        verify(pedidoAjudaRepository).findByStatusOrderByDataHoraSolicitacaoAsc(StatusPedido.ABERTO);
     }
 
-    // status informado é repassado ao repository
+    // status, cidade e área são repassados ao repository
     @Test
-    void fila_statusInformado_repassaFiltro(){
-        when(pedidoAjudaRepository.findByStatusOrderByDataHoraSolicitacaoAsc(StatusPedido.EM_ATENDIMENTO))
+    void fila_filtros_repassados(){
+        when(pedidoAjudaRepository.fila(Set.of(StatusPedido.EM_ATENDIMENTO), "3303906", 9))
             .thenReturn(List.of(pedido(StatusPedido.EM_ATENDIMENTO), pedido(StatusPedido.EM_ATENDIMENTO)));
 
-        List<PedidoAjudaResponse> resp = service.fila(StatusPedido.EM_ATENDIMENTO, 1);
+        List<PedidoAjudaResponse> resp = service.fila(StatusPedido.EM_ATENDIMENTO, "3303906", 9, 1);
 
         assertThat(resp).hasSize(2)
             .allMatch(p -> p.status() == StatusPedido.EM_ATENDIMENTO);
@@ -241,7 +244,7 @@ class PedidoAjudaServiceTest {
     void fila_naoAgente_lancaAcessoNegado(){
         when(usuarioService.exigirAgente(1)).thenThrow(new AcessoNegadoException("Apenas agentes"));
 
-        assertThatThrownBy(() -> service.fila(null, 1))
+        assertThatThrownBy(() -> service.fila(null, null, null, 1))
             .isInstanceOf(AcessoNegadoException.class);
         verifyNoInteractions(pedidoAjudaRepository);
     }
@@ -277,5 +280,100 @@ class PedidoAjudaServiceTest {
         assertThatThrownBy(() -> service.meus(99))
             .isInstanceOf(RecursoNaoEncontradoException.class);
         verifyNoInteractions(pedidoAjudaRepository);
+    }
+
+    // ===================== cidade e horários =====================
+
+    private Localidade cidade(String ibge, String nome){
+        Localidade l = new Localidade();
+        l.setCodigoIbge(ibge);
+        l.setNome(nome);
+        return l;
+    }
+
+    // com área, a cidade do pedido é a da área (o código informado é ignorado)
+    @Test
+    void abrir_comArea_usaCidadeDaArea(){
+        AreaRisco a = area(5);
+        a.setLocalidade(cidade("3303906", "Petrópolis"));
+        when(usuarioService.buscar(1)).thenReturn(usuario());
+        when(areaRiscoRepository.findById(5)).thenReturn(Optional.of(a));
+        saveDevolveArgumento();
+
+        PedidoAjudaResponse resp = service.abrir(new PedidoAjudaRequest("Deslizamento", 5, null, null, "3550308"), 1);
+
+        assertThat(resp.codigoIbge()).isEqualTo("3303906");
+        assertThat(resp.cidade()).isEqualTo("Petrópolis");
+        verifyNoInteractions(localidadeRepository);
+    }
+
+    // sem área ("outro lugar na cidade"), a cidade vem do código informado
+    @Test
+    void abrir_semArea_usaCidadeInformada(){
+        when(usuarioService.buscar(1)).thenReturn(usuario());
+        when(localidadeRepository.findByCodigoIbge("3303906")).thenReturn(Optional.of(cidade("3303906", "Petrópolis")));
+        saveDevolveArgumento();
+
+        PedidoAjudaResponse resp = service.abrir(new PedidoAjudaRequest("Preciso de abrigo", null, null, null, "3303906"), 1);
+
+        assertThat(resp.areaRiscoId()).isNull();
+        assertThat(resp.cidade()).isEqualTo("Petrópolis");
+    }
+
+    // cidade inexistente: 404 e nada é salvo
+    @Test
+    void abrir_cidadeInexistente_lancaNaoEncontrado(){
+        when(usuarioService.buscar(1)).thenReturn(usuario());
+        when(localidadeRepository.findByCodigoIbge("9999999")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.abrir(new PedidoAjudaRequest("Ajuda", null, null, null, "9999999"), 1))
+            .isInstanceOf(RecursoNaoEncontradoException.class);
+        verify(pedidoAjudaRepository, never()).save(any());
+    }
+
+    // iniciar o atendimento e concluir guardam os horários
+    @Test
+    void alterarStatus_guardaHorarios(){
+        PedidoAjuda p = pedido(StatusPedido.ABERTO);
+        when(pedidoAjudaRepository.findById(10)).thenReturn(Optional.of(p));
+
+        service.alterarStatus(10, StatusPedido.EM_ATENDIMENTO, 1);
+        assertThat(p.getDataHoraAtendimento()).isNotNull();
+        assertThat(p.getDataHoraEncerramento()).isNull();
+
+        service.alterarStatus(10, StatusPedido.CONCLUIDO, 1);
+        assertThat(p.getDataHoraEncerramento()).isNotNull();
+    }
+
+    // ===================== cancelar (morador) =====================
+
+    // o dono cancela um pedido em aberto
+    @Test
+    void cancelar_dono_cancelaEGuardaHorario(){
+        PedidoAjuda p = pedido(StatusPedido.EM_ATENDIMENTO);
+        when(pedidoAjudaRepository.findById(10)).thenReturn(Optional.of(p));
+
+        PedidoAjudaResponse resp = service.cancelar(10, 1);
+
+        assertThat(resp.status()).isEqualTo(StatusPedido.CANCELADO);
+        assertThat(p.getDataHoraEncerramento()).isNotNull();
+    }
+
+    // outra pessoa não cancela o pedido
+    @Test
+    void cancelar_outroUsuario_lancaAcessoNegado(){
+        when(pedidoAjudaRepository.findById(10)).thenReturn(Optional.of(pedido(StatusPedido.ABERTO)));
+
+        assertThatThrownBy(() -> service.cancelar(10, 2))
+            .isInstanceOf(AcessoNegadoException.class);
+    }
+
+    // pedido já concluído não pode ser cancelado
+    @Test
+    void cancelar_concluido_lancaRegraNegocio(){
+        when(pedidoAjudaRepository.findById(10)).thenReturn(Optional.of(pedido(StatusPedido.CONCLUIDO)));
+
+        assertThatThrownBy(() -> service.cancelar(10, 1))
+            .isInstanceOf(RegraNegocioException.class);
     }
 }

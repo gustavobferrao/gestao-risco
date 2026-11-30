@@ -7,11 +7,12 @@ import { useApi } from '@/lib/api/use-api'
 const CHAVE_CIDADE_AGENTE = 'safezone.agente.cidadePrevisao'
 
 /**
- * O agente não tem endereço: escolhe a cidade em que está trabalhando (previsão e abrigos).
- * A escolha fica guardada no navegador; sem escolha, Petrópolis, a cidade piloto.
+ * O agente não tem endereço: escolhe a cidade em que está trabalhando (pedidos de ajuda,
+ * alertas, histórico, abrigos e previsão). A escolha fica guardada no navegador; sem escolha,
+ * a cidade do órgão dele (padraoIbge) e, sem ela, Petrópolis, a cidade piloto.
  * Devolve cidade = { nome, uf, codigoIbge, latitude, longitude }.
  */
-export function useCidadeDoAgente(ativo = true) {
+export function useCidadeDoAgente(ativo = true, padraoIbge = null) {
   const req = useApi((signal) => (ativo ? localidadesService.atendidas({ signal }) : Promise.resolve([])), [ativo])
   const [ibge, setIbge] = useState(null)
 
@@ -24,7 +25,8 @@ export function useCidadeDoAgente(ativo = true) {
   }, [])
 
   const cidades = req.dados ?? []
-  const padrao = cidades.find((c) => c.codigoIbge === '3303906') ?? cidades[0]
+  const padrao =
+    cidades.find((c) => c.codigoIbge === padraoIbge) ?? cidades.find((c) => c.codigoIbge === '3303906') ?? cidades[0]
   const atual = cidades.find((c) => c.codigoIbge === ibge) ?? padrao ?? null
 
   const escolher = (codigo) => {

@@ -102,6 +102,8 @@ function SOSDialog({ tipo, cidade, onTrocarTipo, onClose, onSubmit }) {
   const [pets, setPets] = useState(petsVazio)
   const [confirmou, setConfirmou] = useState(false)
   const [tentou, setTentou] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [erroEnvio, setErroEnvio] = useState(null)
   const formulario = useRef(null)
   const campo = useRef(null)
 
@@ -117,10 +119,17 @@ function SOSDialog({ tipo, cidade, onTrocarTipo, onClose, onSubmit }) {
   const erroDescricao = tentou && !descricao.trim() ? t('sos.errorDesc') : null
   const erroConfirma = tentou && !confirmou ? t('sos.errorConfirm') : null
 
-  function enviar() {
+  async function enviar() {
     setTentou(true)
-    if (!descricao.trim() || !confirmou) return
-    onSubmit({ tipo, descricao: descricao.trim(), localizacao, areaId: area?.id ?? null, pets: pets.ativo ? pets : null })
+    if (!descricao.trim() || !confirmou || enviando) return
+    setEnviando(true)
+    setErroEnvio(null)
+    try {
+      await onSubmit({ tipo, descricao: descricao.trim(), localizacao, areaId: area?.id ?? null, pets: pets.ativo ? pets : null })
+    } catch (erro) {
+      setErroEnvio(erro?.message ?? 'Não foi possível enviar o pedido. Tente de novo.')
+      setEnviando(false)
+    }
   }
 
   return (
@@ -265,6 +274,18 @@ function SOSDialog({ tipo, cidade, onTrocarTipo, onClose, onSubmit }) {
             )}
           </div>
 
+          {erroEnvio && (
+            <p role="alert" className="flex items-start gap-2 rounded-xl border-2 border-crit bg-crit-soft p-3 text-base font-semibold text-crit-ink">
+              <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+              {erroEnvio}
+            </p>
+          )}
+          {enviando && (
+            <p role="status" className="text-center text-base font-bold text-ink2">
+              Enviando o pedido…
+            </p>
+          )}
+
           {tipo === 'resgate' ? (
             <HoldToConfirmButton onConfirm={enviar}>{t('sos.send')}</HoldToConfirmButton>
           ) : (
@@ -299,10 +320,12 @@ function SOSToast({ toast, onFechar, onVerChamado }) {
       <CircleCheck className="mt-0.5 size-6 shrink-0 text-safe" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="text-base font-extrabold">
-          {toast.tipo === 'seguro' ? 'Aviso enviado' : 'Pedido enviado'} · Protocolo {toast.protocolo}
+          {toast.tipo === 'seguro' ? 'Aviso registrado' : `Pedido enviado · Protocolo ${toast.protocolo}`}
         </p>
         <p className="text-sm text-ink2">
-          {toast.tipo === 'seguro' ? 'A Defesa Civil sabe que você está seguro.' : 'Fique em local seguro. Avisaremos quando a equipe estiver a caminho.'}
+          {toast.tipo === 'seguro'
+            ? 'O painel mostra que você está seguro.'
+            : 'Fique em local seguro. Acompanhe em "Meu chamado" quando a equipe começar o atendimento.'}
         </p>
         {toast.tipo !== 'seguro' && (
           <button
@@ -343,8 +366,9 @@ export function SOSButton({ onSubmit, onVerChamado, pedidosAtivos = 0, cidade = 
   const fecharDialogo = useCallback(() => setTipo(null), [])
   const fecharToast = useCallback(() => setToast(null), [])
 
-  const enviar = (dados) => {
-    const protocolo = onSubmit(dados)
+  // onSubmit grava o pedido; se falhar, o erro sobe para o diálogo, que fica aberto
+  const enviar = async (dados) => {
+    const protocolo = await onSubmit(dados)
     setTipo(null)
     setToast({ protocolo, tipo: dados.tipo })
   }

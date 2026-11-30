@@ -62,6 +62,7 @@ export function AgentAlertList({
   onNovoAlerta,
   onEncerrar,
   onVerArea,
+  cidade = null,
 }) {
   const ordenados = [...alertas].sort((a, b) => {
     if (a.status !== b.status) {
@@ -76,7 +77,9 @@ export function AgentAlertList({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-3xl font-extrabold">Alertas</h1>
-          <p className="text-base text-ink2">Alertas emitidos para a população.</p>
+          <p className="text-base text-ink2">
+            Alertas emitidos para a população{cidade ? ` de ${cidade.nome}` : ''}. A cidade é a escolhida no Painel.
+          </p>
         </div>
         <button
           type="button"

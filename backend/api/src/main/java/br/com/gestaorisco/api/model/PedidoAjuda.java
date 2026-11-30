@@ -44,11 +44,23 @@ public class PedidoAjuda {
     @JoinColumn(name = "fk_id_area_risco")
     private AreaRisco areaRisco;
 
+    /** Cidade do pedido: a da área de risco ou, sem área, a cidade informada pelo morador (script 09). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "fk_id_localidade")
+    private Localidade localidade;
+
     @Column(name = "descricao", nullable = false, length = 1000)
     private String descricao;
 
     @Column(name = "data_hora_solicitacao", nullable = false)
     private LocalDateTime dataHoraSolicitacao;
+
+    @Column(name = "data_hora_atendimento")
+    private LocalDateTime dataHoraAtendimento;
+
+    /** Conclusão ou cancelamento. */
+    @Column(name = "data_hora_encerramento")
+    private LocalDateTime dataHoraEncerramento;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 15)

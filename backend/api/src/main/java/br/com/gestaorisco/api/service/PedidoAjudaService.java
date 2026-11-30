@@ -11,13 +11,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.gestaorisco.api.dto.request.PedidoAjudaRequest;
 import br.com.gestaorisco.api.dto.response.PedidoAjudaResponse;
+import br.com.gestaorisco.api.exception.AcessoNegadoException;
 import br.com.gestaorisco.api.exception.RecursoNaoEncontradoException;
 import br.com.gestaorisco.api.exception.RegraNegocioException;
 import br.com.gestaorisco.api.model.AreaRisco;
+import br.com.gestaorisco.api.model.Localidade;
 import br.com.gestaorisco.api.model.PedidoAjuda;
 import br.com.gestaorisco.api.model.Usuario;
 import br.com.gestaorisco.api.model.enums.StatusPedido;
 import br.com.gestaorisco.api.repository.AreaRiscoRepository;
+import br.com.gestaorisco.api.repository.LocalidadeRepository;
 import br.com.gestaorisco.api.repository.PedidoAjudaRepository;
 import lombok.RequiredArgsConstructor;
 
@@ -28,6 +31,8 @@ public class PedidoAjudaService {
     
     private static final double RAIO_KM = 5;
 
+    private static final Set<StatusPedido> EM_ABERTO = Set.of(StatusPedido.ABERTO, StatusPedido.EM_ATENDIMENTO);
+
     private static final Map<StatusPedido, Set<StatusPedido>> TRANSICOES = new EnumMap<>(Map.of(
         StatusPedido.ABERTO, Set.of(StatusPedido.EM_ATENDIMENTO, StatusPedido.CANCELADO),
         StatusPedido.EM_ATENDIMENTO, Set.of(StatusPedido.CONCLUIDO, StatusPedido.CANCELADO),
@@ -37,6 +42,7 @@ public class PedidoAjudaService {
 
     private final PedidoAjudaRepository pedidoAjudaRepository;
     private final AreaRiscoRepository areaRiscoRepository;
+    private final LocalidadeRepository localidadeRepository;
     private final UsuarioService usuarioService;
 
     @Transactional
@@ -48,7 +54,9 @@ public class PedidoAjudaService {
         pedido.setDescricao(req.descricao());
         pedido.setLatitude(req.latitude());
         pedido.setLongitude(req.longitude());
-        pedido.setAreaRisco(resolverArea(req));
+        AreaRisco area = resolverArea(req);
+        pedido.setAreaRisco(area);
+        pedido.setLocalidade(resolverCidade(area, req.codigoIbge()));
         pedido.setStatus(StatusPedido.ABERTO);
         pedido.setDataHoraSolicitacao(LocalDateTime.now());
 
@@ -62,10 +70,14 @@ public class PedidoAjudaService {
             .toList();
     }
 
-    public List<PedidoAjudaResponse> fila(StatusPedido status, Integer usuarioId){
+    /**
+     * Fila do agente. Sem status, traz os pedidos ainda em aberto (ABERTO e EM_ATENDIMENTO).
+     * ibge e areaRiscoId são filtros opcionais (cidade e área de risco).
+     */
+    public List<PedidoAjudaResponse> fila(StatusPedido status, String ibge, Integer areaRiscoId, Integer usuarioId){
         usuarioService.exigirAgente(usuarioId);
-        StatusPedido filtro = (status ==null) ? StatusPedido.ABERTO: status;
-        return pedidoAjudaRepository.findByStatusOrderByDataHoraSolicitacaoAsc(filtro).stream()
+        Set<StatusPedido> filtro = (status == null) ? EM_ABERTO : Set.of(status);
+        return pedidoAjudaRepository.fila(filtro, ibge, areaRiscoId).stream()
             .map(PedidoAjudaResponse::from)
             .toList();
     }
@@ -80,8 +92,38 @@ public class PedidoAjudaService {
         if(!TRANSICOES.getOrDefault(atual, Set.of()).contains(novo))
             throw new RegraNegocioException("Transição inválida: "+atual+" -> "+novo);
 
-        pedido.setStatus(novo);
+        mudarStatus(pedido, novo);
         return PedidoAjudaResponse.from(pedido);
+    }
+
+    /** O próprio morador cancela o pedido dele enquanto ainda não foi concluído. */
+    @Transactional
+    public PedidoAjudaResponse cancelar(Integer id, Integer usuarioId){
+        usuarioService.buscar(usuarioId);
+        PedidoAjuda pedido = pedidoAjudaRepository.findById(id)
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Pedido "+ id+" não encontrado."));
+        if (!pedido.getUsuario().getId().equals(usuarioId))
+            throw new AcessoNegadoException("Só quem abriu o pedido pode cancelá-lo.");
+        if (!EM_ABERTO.contains(pedido.getStatus()))
+            throw new RegraNegocioException("O pedido já foi " + pedido.getStatus().name().toLowerCase() + ".");
+
+        mudarStatus(pedido, StatusPedido.CANCELADO);
+        return PedidoAjudaResponse.from(pedido);
+    }
+
+    private static void mudarStatus(PedidoAjuda pedido, StatusPedido novo){
+        pedido.setStatus(novo);
+        LocalDateTime agora = LocalDateTime.now();
+        if (novo == StatusPedido.EM_ATENDIMENTO) pedido.setDataHoraAtendimento(agora);
+        if (novo == StatusPedido.CONCLUIDO || novo == StatusPedido.CANCELADO) pedido.setDataHoraEncerramento(agora);
+    }
+
+    /** A cidade vem da área; sem área, da cidade informada pelo morador. */
+    private Localidade resolverCidade(AreaRisco area, String codigoIbge){
+        if (area != null) return area.getLocalidade();
+        if (codigoIbge == null) return null;
+        return localidadeRepository.findByCodigoIbge(codigoIbge)
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Cidade " + codigoIbge + " não encontrada."));
     }
 
     private AreaRisco resolverArea(PedidoAjudaRequest req){

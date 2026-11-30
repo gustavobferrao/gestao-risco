@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Check, CircleCheck, Clock, LifeBuoy, Siren } from 'lucide-react'
+import { Check, CircleCheck, Clock, LifeBuoy, Siren, CircleX } from 'lucide-react'
+import { Carregando, ErroApi } from '@/components/api-state'
 import { cn } from '@/lib/utils'
 import { etapasChamado } from '@/lib/mock-data'
 
@@ -57,26 +58,59 @@ function Etapa({ etapa, indice, atual, horario, ultima }) {
   )
 }
 
-export function ClaimPage({ chamado, onCancelar, onAbrirSOS }) {
-  const [confirmando, setConfirmando] = useState(false)
+function SemChamado({ onAbrirSOS }) {
+  return (
+    <div className="mx-auto flex max-w-xl flex-col items-center gap-4 rounded-2xl border-2 border-line bg-surface p-8 text-center text-ink">
+      <LifeBuoy className="size-14 text-info" aria-hidden="true" />
+      <h1 className="text-2xl font-extrabold">Nenhum chamado em andamento</h1>
+      <p className="text-base text-ink2">Se você precisa de ajuda agora, use o botão SOS.</p>
+      <BotaoPedirAjuda onClick={onAbrirSOS} />
+    </div>
+  )
+}
 
-  if (!chamado) {
-    return (
-      <div className="mx-auto flex max-w-xl flex-col items-center gap-4 rounded-2xl border-2 border-line bg-surface p-8 text-center text-ink">
-        <LifeBuoy className="size-14 text-info" aria-hidden="true" />
-        <h1 className="text-2xl font-extrabold">Nenhum chamado em andamento</h1>
-        <p className="text-base text-ink2">Se você precisa de ajuda agora, use o botão SOS.</p>
-        <button
-          type="button"
-          onClick={onAbrirSOS}
-          className="flex min-h-14 items-center gap-2 rounded-xl bg-[#DC2626] px-6 text-lg font-extrabold text-white"
-        >
-          <Siren className="size-6" aria-hidden="true" />
-          Pedir ajuda
-        </button>
-      </div>
-    )
-  }
+function BotaoPedirAjuda({ onClick, children = 'Pedir ajuda' }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-14 items-center gap-2 self-center rounded-xl bg-[#DC2626] px-6 text-lg font-extrabold text-white"
+    >
+      <Siren className="size-6" aria-hidden="true" />
+      {children}
+    </button>
+  )
+}
+
+/** Situação final de um chamado encerrado (concluído ou cancelado). */
+function Encerrado({ chamado, onAbrirSOS }) {
+  const cancelado = chamado.status === 'cancelado'
+  return (
+    <div
+      role="status"
+      className={cn(
+        'flex flex-col gap-3 rounded-2xl border-2 p-4 sm:p-6',
+        cancelado ? 'border-line-strong bg-bg text-ink' : 'border-safe bg-safe-soft text-safe-ink',
+      )}
+    >
+      <p className="flex items-center gap-2 text-lg font-extrabold">
+        {cancelado ? <CircleX className="size-6" aria-hidden="true" /> : <CircleCheck className="size-6" aria-hidden="true" />}
+        {cancelado ? `Chamado cancelado às ${chamado.encerrado_em}` : `Atendimento concluído às ${chamado.encerrado_em}`}
+      </p>
+      <p className="text-base">Precisa de ajuda de novo? Abra um novo pedido pelo botão SOS.</p>
+      <BotaoPedirAjuda onClick={onAbrirSOS}>Pedir ajuda de novo</BotaoPedirAjuda>
+    </div>
+  )
+}
+
+export function ClaimPage({ chamado, carregando = false, erro = null, onTentarNovamente, onCancelar, onAbrirSOS }) {
+  const [confirmando, setConfirmando] = useState(false)
+  const [cancelando, setCancelando] = useState(false)
+  const [erroCancelar, setErroCancelar] = useState(null)
+
+  if (carregando) return <Carregando texto="Buscando o seu chamado…" />
+  if (!chamado && erro) return <ErroApi erro={erro} onTentarNovamente={onTentarNovamente} />
+  if (!chamado) return <SemChamado onAbrirSOS={onAbrirSOS} />
 
   const dados = [
     ['Protocolo', chamado.protocolo],
@@ -85,30 +119,49 @@ export function ClaimPage({ chamado, onCancelar, onAbrirSOS }) {
     ['Aberto às', chamado.aberto_em],
   ]
 
+  async function cancelar() {
+    setCancelando(true)
+    setErroCancelar(null)
+    try {
+      await onCancelar(chamado.id)
+      setConfirmando(false)
+    } catch (e) {
+      setErroCancelar(e?.message ?? 'Não foi possível cancelar. Tente de novo.')
+    } finally {
+      setCancelando(false)
+    }
+  }
+
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-5">
       <div>
         <h1 className="text-3xl font-extrabold">Meu chamado</h1>
-        <p className="text-base text-ink2">Acompanhe o atendimento da Defesa Civil.</p>
+        <p className="text-base text-ink2">
+          Acompanhe o atendimento da Defesa Civil. A tela se atualiza sozinha.
+        </p>
       </div>
 
-      <section aria-labelledby="titulo-andamento" className="rounded-2xl border-2 border-line bg-surface p-4 text-ink sm:p-6">
-        <h2 id="titulo-andamento" className="mb-5 text-xl font-extrabold">
-          Andamento
-        </h2>
-        <ol>
-          {etapasChamado.map((etapa, i) => (
-            <Etapa
-              key={etapa.id}
-              etapa={etapa}
-              indice={i}
-              atual={chamado.etapaAtual}
-              horario={chamado.horarios[i]}
-              ultima={i === etapasChamado.length - 1}
-            />
-          ))}
-        </ol>
-      </section>
+      {!chamado.ativo && <Encerrado chamado={chamado} onAbrirSOS={onAbrirSOS} />}
+
+      {chamado.status !== 'cancelado' && (
+        <section aria-labelledby="titulo-andamento" className="rounded-2xl border-2 border-line bg-surface p-4 text-ink sm:p-6">
+          <h2 id="titulo-andamento" className="mb-5 text-xl font-extrabold">
+            Andamento
+          </h2>
+          <ol>
+            {etapasChamado.map((etapa, i) => (
+              <Etapa
+                key={etapa.id}
+                etapa={etapa}
+                indice={i}
+                atual={chamado.etapaAtual}
+                horario={chamado.horarios[i]}
+                ultima={i === etapasChamado.length - 1}
+              />
+            ))}
+          </ol>
+        </section>
+      )}
 
       <section aria-labelledby="titulo-dados" className="rounded-2xl border-2 border-line bg-surface p-4 text-ink sm:p-6">
         <h2 id="titulo-dados" className="mb-3 text-xl font-extrabold">
@@ -124,38 +177,43 @@ export function ClaimPage({ chamado, onCancelar, onAbrirSOS }) {
         </dl>
       </section>
 
-      {confirmando ? (
-        <div role="alertdialog" aria-label="Confirmar cancelamento" className="flex flex-col gap-3 rounded-2xl border-2 border-mid bg-mid-soft p-4 text-mid-ink">
-          <p className="text-base font-bold">Cancelar este chamado? A equipe deixará de ser acionada.</p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={() => setConfirmando(false)}
-              className="min-h-12 flex-1 rounded-xl bg-brand px-4 text-base font-bold text-brand-fg"
-            >
-              Manter chamado
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmando(false)
-                onCancelar()
-              }}
-              className="min-h-12 flex-1 rounded-xl border-2 border-mid-ink bg-surface px-4 text-base font-bold text-ink"
-            >
-              Sim, cancelar
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setConfirmando(true)}
-          className="min-h-12 self-start rounded-xl px-2 text-base font-bold text-ink2 underline underline-offset-4"
-        >
-          Cancelar chamado
-        </button>
+      {erroCancelar && (
+        <p role="alert" className="rounded-xl border-2 border-crit bg-crit-soft p-3 text-base font-semibold text-crit-ink">
+          {erroCancelar}
+        </p>
       )}
+
+      {chamado.ativo &&
+        (confirmando ? (
+          <div role="alertdialog" aria-label="Confirmar cancelamento" className="flex flex-col gap-3 rounded-2xl border-2 border-mid bg-mid-soft p-4 text-mid-ink">
+            <p className="text-base font-bold">Cancelar este chamado? A equipe deixará de ser acionada.</p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setConfirmando(false)}
+                className="min-h-12 flex-1 rounded-xl bg-brand px-4 text-base font-bold text-brand-fg"
+              >
+                Manter chamado
+              </button>
+              <button
+                type="button"
+                onClick={cancelar}
+                disabled={cancelando}
+                className="min-h-12 flex-1 rounded-xl border-2 border-mid-ink bg-surface px-4 text-base font-bold text-ink disabled:opacity-60"
+              >
+                {cancelando ? 'Cancelando…' : 'Sim, cancelar'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmando(true)}
+            className="min-h-12 self-start rounded-xl px-2 text-base font-bold text-ink2 underline underline-offset-4"
+          >
+            Cancelar chamado
+          </button>
+        ))}
     </div>
   )
 }

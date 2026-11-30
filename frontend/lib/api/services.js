@@ -8,6 +8,8 @@ import {
   adaptarAreaDetalhe,
   adaptarAreaRisco,
   adaptarOcorrencia,
+  adaptarPedido,
+  STATUS_PEDIDO_FRONT_PARA_API,
   marcarRecomendado,
 } from '@/lib/api/adapters'
 
@@ -185,5 +187,51 @@ export const previsaoService = {
   /** Avisos do INMET que cobrem a cidade: { avisos: [...], atualizadoEm, desatualizada }. */
   avisos(codigoIbge, { signal } = {}) {
     return api('/api/avisos-meteorologicos', { params: { ibge: codigoIbge }, signal })
+  },
+}
+
+// próximo passo do atendimento, do ponto de vista do agente
+const PROXIMO_STATUS_PEDIDO = { recebido: 'EM_ATENDIMENTO', atendimento: 'CONCLUIDO' }
+
+export const pedidosService = {
+  /** Morador abre um pedido (SOS). Sem área ("outro lugar"), a cidade vem do codigoIbge. */
+  async abrir({ descricao, areaId, codigoIbge }) {
+    const dados = await api('/api/pedidos-ajuda', {
+      metodo: 'POST',
+      corpo: { descricao, areaRiscoId: areaId ?? null, codigoIbge: codigoIbge ?? null },
+    })
+    return adaptarPedido(dados)
+  },
+
+  /** Pedidos do morador logado, mais recentes primeiro. */
+  async meus({ signal } = {}) {
+    const dados = await api('/api/pedidos-ajuda/meus', { signal })
+    return dados.map(adaptarPedido)
+  },
+
+  /** Morador cancela o próprio pedido. */
+  async cancelar(id) {
+    return adaptarPedido(await api(`/api/pedidos-ajuda/${id}/cancelar`, { metodo: 'PATCH' }))
+  },
+
+  /**
+   * Fila do agente. status: 'ativos' (recebido + em atendimento), 'recebido', 'atendimento',
+   * 'concluido' ou 'cancelado'. ibge e areaId filtram por cidade e área.
+   */
+  async fila({ status = 'ativos', ibge, areaId } = {}, { signal } = {}) {
+    const params = {
+      status: status === 'ativos' ? undefined : STATUS_PEDIDO_FRONT_PARA_API[status],
+      ibge,
+      areaRiscoId: areaId,
+    }
+    const dados = await api('/api/pedidos-ajuda', { params, signal })
+    return dados.map(adaptarPedido)
+  },
+
+  /** Agente avança o atendimento: recebido -> em atendimento -> concluído. */
+  async avancar(pedido) {
+    const status = PROXIMO_STATUS_PEDIDO[pedido.status]
+    if (!status) return pedido
+    return adaptarPedido(await api(`/api/pedidos-ajuda/${pedido.id}/status`, { metodo: 'PATCH', corpo: { status } }))
   },
 }
