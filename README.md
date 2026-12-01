@@ -24,6 +24,7 @@ O projeto tem três partes:
 - [Autenticação e perfis](#autenticação-e-perfis)
 - [Testes](#testes)
 - [Status do projeto](#status-do-projeto)
+- [Deploy](#deploy)
 - [Solução de problemas](#solução-de-problemas)
 
 ---
@@ -94,7 +95,8 @@ gestao-risco/
 │   ├── 09_pedidos_ajuda_cidade.sql # 8º: pedido de ajuda com cidade e horários do atendimento
 │   ├── 10_aviso_seguro.sql         # 9º: aviso de "estou seguro" dos moradores
 │   ├── 11_instrucao_alerta.sql     # 10º: instrução escrita pelo agente no alerta
-│   └── 12_views_triggers_procedures.sql # 11º: views de relatório, triggers de auditoria/regras e procedures
+│   ├── 12_views_triggers_procedures.sql # 11º: views de relatório, triggers de auditoria/regras e procedures
+│   └── tidb/                       # só para a produção no TiDB Cloud (ver Deploy)
 │
 ├── backend/api/
 │   ├── src/main/java/br/com/gestaorisco/api/
@@ -108,6 +110,8 @@ gestao-risco/
 │   ├── src/test/                 # testes de controllers e services
 │   ├── postman/                  # coleção e ambiente do Postman
 │   ├── docs/structure.md         # blueprint do MVP
+│   ├── docs/plano-de-deploy/     # plano de deploy (Vercel + Render + TiDB Cloud)
+│   ├── Dockerfile                # imagem da API para o Render
 │   └── .env.example              # modelo das variáveis do banco
 │
 └── frontend/
@@ -222,6 +226,9 @@ Também dá para criar um morador novo pela tela **Criar conta**.
 | `DB_USERNAME` | `root` | Usuário do MySQL |
 | `DB_PASSWORD` | *(sua senha)* | Senha do MySQL |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | *Opcional.* Origens liberadas para o front, separadas por vírgula. O padrão é `http://localhost:3000` |
+| `PORT` | `8080` | *Opcional.* Porta da API. O padrão é `8080`; o Render define a dele |
+| `JPA_DDL_AUTO` | `update` | *Opcional.* O que o Hibernate faz com as tabelas ao subir. O padrão é `update`; em produção use `none` |
+| `DB_POOL_SIZE` | `5` | *Opcional.* Máximo de conexões abertas com o banco. O padrão é `5` |
 
 ### Front: `frontend/.env.local`
 
@@ -324,6 +331,32 @@ pnpm build    # garante que o projeto compila
 2. Autenticação com **JWT + Spring Security**
 3. Endpoints de abrigos para o agente e `GET /api/ocorrencias` (histórico geral sem 1 + N requisições)
 4. Provedor de mapas próprio para produção
+
+---
+
+## Deploy
+
+A produção usa **Vercel** (front), **Render** (API em Docker) e **TiDB Cloud Starter** (banco), todos no plano gratuito. O passo a passo completo está em [`backend/api/docs/plano-de-deploy/plano-de-deploy.md`](backend/api/docs/plano-de-deploy/plano-de-deploy.md).
+
+| Parte | Onde | Configuração |
+|---|---|---|
+| Front | Vercel, Root Directory `frontend` | `NEXT_PUBLIC_API_URL` = URL da API no Render, sem barra no final |
+| API | Render, Web Service Docker, Root Directory `backend/api` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JPA_DDL_AUTO=none`, `DB_POOL_SIZE=5` e `CORS_ALLOWED_ORIGINS` = URL da Vercel |
+| Banco | TiDB Cloud Starter | Dump do banco local sem triggers e views, depois [`database/tidb/01_auditoria_views.sql`](database/tidb/01_auditoria_views.sql) |
+
+O TiDB é compatível com MySQL, mas não tem triggers, stored procedures nem funções geográficas. Por isso:
+
+- a API calcula distâncias com a fórmula de Haversine em SQL comum, que dá o mesmo resultado do `ST_Distance_Sphere` e roda nos dois bancos;
+- o script 12 não roda no TiDB; a pasta `database/tidb/` tem a versão dele só com a tabela `auditoria` e as views;
+- em produção, mudança de tabela não vem do Hibernate (`JPA_DDL_AUTO=none`): escreva o `ALTER TABLE` num script em `database/tidb/` e rode no TiDB antes do merge na `main`.
+
+Para testar a imagem da API localmente (com o Docker ligado):
+
+```bash
+cd backend/api
+docker build -t safezone-api .
+docker run --rm -p 8080:8080 --env-file .env -e DB_URL=jdbc:mysql://host.docker.internal:3306/gestao_riscos safezone-api
+```
 
 ---
 

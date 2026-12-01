@@ -14,11 +14,19 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
-  
+    hikari:
+      # pool pequeno: o plano gratuito do TiDB e o Render (512 MB) não precisam de mais
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+
   jpa:
     hibernate:
-      ddl-auto: update
+      # local: update (padrão). Produção: JPA_DDL_AUTO=none, o banco só muda por script.
+      ddl-auto: ${JPA_DDL_AUTO:update}
     open-in-view: false
+
+server:
+  # o Render informa a porta pela variável PORT
+  port: ${PORT:8080}
   
 app:
   cors:
