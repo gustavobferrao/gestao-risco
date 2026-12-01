@@ -1,4 +1,4 @@
--- =====================================================================
+-- -- =====================================================================
 -- AJUSTES PARA O MVP — gestao_riscos
 -- Executar depois do schema e dos dados de teste originais.
 -- Coordenadas abaixo são APROXIMADAS e servem apenas para testes.
