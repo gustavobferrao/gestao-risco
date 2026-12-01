@@ -4,12 +4,12 @@ Atualizado em 01/12/2026.
 
 ## Resumo
 
-Dá para publicar o SafeZone de graça com Vercel (front), Render (API) e TiDB Cloud Starter (banco), mas só depois de 6 ajustes de código. Os ajustes estão listados na Fase 1.
+Dá para publicar o SafeZone de graça com Vercel (front), Render (API) e TiDB Cloud Starter (banco), mas só depois de 6 ajustes de código. Os ajustes estão listados na Fase 1 e foram aplicados na branch `deploy/tidb-render-vercel` em 01/12/2026.
 
 O que impede o deploy hoje:
 
 - **O TiDB não roda parte do SQL do projeto.** Ele não tem triggers, stored procedures nem funções geográficas. A API usa `ST_Distance_Sphere` em 3 consultas, então abrigos próximos, abrigos da cidade e o vínculo do SOS com a área de risco dariam erro.
-- **A branch `main` está desatualizada.** O último commit dela é "Adicionando backend"; o código atual está na `develop`. Vercel e Render publicam a `main` por padrão.
+- ~~**A branch `main` está desatualizada.**~~ Resolvido: o merge do PR #9 levou a `develop` para a `main`.
 - **A API precisa de um Dockerfile.** O Render não tem runtime nativo para Java.
 
 Ordem de execução: Fase 0 (repositório) → Fase 1 (código) → Fase 2 (banco) → Fase 3 (API) → Fase 4 (front) → Fase 5 (integração). O banco vem antes da API porque a API precisa conectar nele para subir.
@@ -37,7 +37,7 @@ A análise cobriu os 11 scripts de `database/`, a API Spring Boot e o front, com
 | 2 | 22 triggers e 13 procedures não existem no TiDB | `12_views_triggers_procedures.sql` | O script falha. A API não depende deles: o próprio script diz que as regras repetem as dos services | Não rodar no TiDB. Perde-se a tabela de auditoria automática e a validação dentro do banco |
 | 3 | 2 views usam `ST_Distance_Sphere` | `vw_ocupacao_abrigos`, `vw_areas_risco_resumo` (script 12) | Falham ao criar | Versão TiDB das views com Haversine, ou deixá-las de fora (a API não usa views) |
 | 4 | `ADD COLUMN ... AUTO_INCREMENT` não é aceito no TiDB | `03_ajustes_mvp.sql`, item 3 | O script 03 para no meio | Não rodar os scripts um a um: importar um dump do banco local já pronto (Fase 2) |
-| 5 | `main` desatualizada | GitHub | Deploy publicaria código antigo | Levar a `develop` para a `main` (Fase 0) |
+| 5 | ~~`main` desatualizada~~ | GitHub | Resolvido no PR #9 | Nenhuma |
 | 6 | Render não tem Java nativo | `backend/api` | Sem Dockerfile não há deploy | Criar `Dockerfile` e `.dockerignore` |
 | 7 | `mvnw` sem permissão de execução no Git (modo 100644) | `backend/api/mvnw` | Build no Docker falha com "Permission denied" | Chamar `sh ./mvnw` no Dockerfile |
 | 8 | Teste `contextLoads` precisa de banco | `ApiApplicationTests` | Build no Docker falha se rodar os testes | Empacotar com `-DskipTests` |
@@ -55,13 +55,15 @@ Risco fora do escopo do deploy: a API identifica o usuário só pelo cabeçalho 
 Vercel e Render vão publicar a branch `main`, então ela precisa receber o código da `develop` antes do primeiro deploy.
 
 1. Confirme que não há nada pendente na sua pasta: `git status` deve mostrar a árvore limpa.
-2. Crie uma branch para os ajustes de deploy a partir da `develop`: `git checkout develop && git pull && git checkout -b deploy/tidb-render-vercel`.
+2. Crie uma branch para os ajustes de deploy: `git checkout main && git pull && git checkout -b deploy/tidb-render-vercel` (feito; a `main` já tem tudo da `develop`).
 3. Depois da Fase 1, abra um pull request `deploy/tidb-render-vercel` → `develop` e, em seguida, `develop` → `main`.
 4. O repositório `gustavobferrao/gestao-risco` é **público**. Os arquivos `.env` já estão no `.gitignore` e nenhum foi commitado; mantenha as credenciais do TiDB só no painel do Render.
 
 ## Fase 1: mudanças de código
 
 São 6 mudanças obrigatórias e 2 opcionais. Todas continuam funcionando com o MySQL local, então o desenvolvimento na sua máquina não muda.
+
+**Situação:** as 6 obrigatórias foram aplicadas e testadas contra o MySQL local (consultas novas com o mesmo resultado das antigas, 274 testes passando, API subindo com `PORT` e `JPA_DDL_AUTO=none`). O script do item 5 é `database/tidb/01_auditoria_views.sql`. Falta testar a imagem Docker, que precisa do Docker Desktop ligado.
 
 1. **Distância sem funções geográficas** (`AbrigoRepository`, `AreaRiscoRepository`). Trocar cada `ST_Distance_Sphere(point(lng1, lat1), point(lng2, lat2))` pela fórmula de Haversine, com o mesmo raio da Terra que o MySQL usa (6.370.986 m), para os resultados não mudarem:
 

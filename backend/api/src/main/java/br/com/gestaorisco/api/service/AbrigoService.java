@@ -33,7 +33,7 @@ public class AbrigoService {
     private final static int LIMITE_CIDADE_PADRAO = 100;
     private final static int LIMITE_CIDADE_MAXIMO = 500;
 
-    private static final double RAIO_TERRA_KM = 6371.0088;
+    private static final double RAIO_TERRA_KM = 6370.986; // o mesmo das consultas em AbrigoRepository
 
     private final AbrigoRepository abrigoRepository;
     private final LocalidadeRepository localidadeRepository;
@@ -96,7 +96,7 @@ public class AbrigoService {
             gestaoAbrigoRepository.save(new GestaoAbrigo(orgao, abrigo));
     }
 
-    // mesma conta do banco (ST_Distance_Sphere), arredondada em 0,1 km
+    // mesma conta do banco (Haversine, AbrigoRepository), arredondada em 0,1 km
     static double distanciaDoCentroKm(Abrigo a, Localidade cidade){
         if (a.getLatitude() == null || cidade.getLatitude() == null) return 0;
         double lat1 = Math.toRadians(a.getLatitude().doubleValue());

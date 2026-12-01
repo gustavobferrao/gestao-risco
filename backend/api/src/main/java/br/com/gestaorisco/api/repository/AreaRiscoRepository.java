@@ -28,14 +28,21 @@ order by a.nome""")
     Optional<AreaRisco> buscarDetalhe(Integer id);
 
     // Retorna o id da área mais próxima da coordenada informada, dentro do raio (km).
+    // Distância por Haversine, igual ao ST_Distance_Sphere do MySQL, que o TiDB não tem.
     @Query(nativeQuery = true, value ="""
-            select a.id_area_risco
-            from area_risco a
-            where a.latitude is not null
-            and a.longitude is not null
-            and ST_Distance_Sphere(point(a.longitude, a.latitude), point(:lng, :lat))
-                <= :raioKm * 1000
-            order by ST_Distance_Sphere(point(a.longitude, a.latitude), point(:lng, :lat))
+            select d.id_area_risco
+            from (
+                select a.id_area_risco,
+                    6370986 * 2 * asin(least(1, sqrt(
+                            power(sin(radians(:lat - a.latitude) / 2), 2)
+                          + cos(radians(a.latitude)) * cos(radians(:lat))
+                          * power(sin(radians(:lng - a.longitude) / 2), 2)))) as distanciaM
+                from area_risco a
+                where a.latitude is not null
+                and a.longitude is not null
+            ) d
+            where d.distanciaM <= :raioKm * 1000
+            order by d.distanciaM
             limit 1
             """)
     Optional<Integer> maisProxima(double lat, double lng, double raioKm);
