@@ -18,8 +18,11 @@ import br.com.gestaorisco.api.dto.response.LocalidadeResponse;
 import br.com.gestaorisco.api.exception.RecursoNaoEncontradoException;
 import br.com.gestaorisco.api.service.HistoricoCidadeService;
 import br.com.gestaorisco.api.service.LocalidadeService;
+import org.springframework.context.annotation.Import;
+import br.com.gestaorisco.api.config.SecurityConfig;
 
 @WebMvcTest(LocalidadeController.class)
+@Import(SecurityConfig.class)
 class LocalidadeControllerTest {
 
     @Autowired MockMvcTester mvc;

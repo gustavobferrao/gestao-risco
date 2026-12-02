@@ -20,8 +20,11 @@ import br.com.gestaorisco.api.dto.response.PrevisaoResponse;
 import br.com.gestaorisco.api.exception.RecursoNaoEncontradoException;
 import br.com.gestaorisco.api.exception.ServicoExternoIndisponivelException;
 import br.com.gestaorisco.api.service.PrevisaoService;
+import org.springframework.context.annotation.Import;
+import br.com.gestaorisco.api.config.SecurityConfig;
 
 @WebMvcTest(PrevisaoController.class)
+@Import(SecurityConfig.class)
 class PrevisaoControllerTest {
 
     @Autowired MockMvcTester mvc;

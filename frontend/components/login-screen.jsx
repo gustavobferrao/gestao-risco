@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { CircleAlert, Contrast, Eye, EyeOff, LogIn } from 'lucide-react'
+import { GoogleLoginButton, googleLoginAtivo } from '@/components/google-login-button'
 import { SafeZoneLogo } from '@/components/safezone-logo'
 import { FloatingField } from '@/components/signup/floating-field'
 import { useAuth } from '@/lib/auth-context'
@@ -12,7 +13,7 @@ import { cn } from '@/lib/utils'
 // O perfil (morador ou agente) vem do banco no login: a tela não pergunta.
 export function LoginScreen({ onCriarConta }) {
   const { prefs, atualizar, t } = usePrefs()
-  const { entrar: entrarNaApi } = useAuth()
+  const { entrar: entrarNaApi, entrarComGoogle } = useAuth()
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [mostrar, setMostrar] = useState(false)
@@ -36,6 +37,18 @@ export function LoginScreen({ onCriarConta }) {
       await entrarNaApi({ email, senha })
     } catch (erro) {
       setErroApi(erro.message ?? 'Não foi possível entrar. Tente novamente.')
+      setEnviando(false)
+    }
+  }
+
+  // sucesso: igual ao login com senha, o SafeZoneApp troca de tela sozinho
+  const entrarGoogle = async (idToken) => {
+    setErroApi('')
+    setEnviando(true)
+    try {
+      await entrarComGoogle(idToken)
+    } catch (erro) {
+      setErroApi(erro.message ?? 'Não foi possível entrar com Google. Tente novamente.')
       setEnviando(false)
     }
   }
@@ -93,6 +106,20 @@ export function LoginScreen({ onCriarConta }) {
                 <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
                 {erroApi}
               </p>
+            )}
+
+            {googleLoginAtivo && (
+              <>
+                <GoogleLoginButton
+                  onCredencial={entrarGoogle}
+                  onErro={() => setErroApi('Não foi possível entrar com Google. Tente novamente.')}
+                />
+                <p className="flex items-center gap-3 text-sm font-bold text-ink2" aria-hidden="true">
+                  <span className="h-0.5 flex-1 bg-line" />
+                  ou entre com e-mail
+                  <span className="h-0.5 flex-1 bg-line" />
+                </p>
+              </>
             )}
 
             <FloatingField

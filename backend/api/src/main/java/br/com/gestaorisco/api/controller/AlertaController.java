@@ -8,6 +8,7 @@ import br.com.gestaorisco.api.dto.request.AlterarStatusRequest;
 import br.com.gestaorisco.api.dto.response.AlertaResponse;
 import br.com.gestaorisco.api.model.enums.StatusAlerta;
 import br.com.gestaorisco.api.service.AlertaService;
+import br.com.gestaorisco.api.security.UsuarioLogado;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -21,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 
 
 
@@ -41,14 +41,14 @@ public class AlertaController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AlertaResponse emitir(@RequestBody @Valid AlertaRequest req,
-                                    @RequestHeader("X-Usuario-Id") Integer usuarioId){
+                                    @UsuarioLogado Integer usuarioId){
         return alertaService.emitir(req, usuarioId);
     }
 
     @PatchMapping("/{id}/status")
     public AlertaResponse alterarStatus(@PathVariable Integer id,
                                         @RequestBody @Valid AlterarStatusRequest req,
-                                        @RequestHeader("X-Usuario-Id") Integer usuarioId
+                                        @UsuarioLogado Integer usuarioId
     ){
         return alertaService.alterarStatus(id, req.status(), usuarioId);
     }

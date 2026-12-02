@@ -6,7 +6,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -15,6 +14,7 @@ import br.com.gestaorisco.api.dto.request.OperacaoAbrigoRequest;
 import br.com.gestaorisco.api.dto.response.AbrigoProximoResponse;
 import br.com.gestaorisco.api.model.enums.SituacaoAbrigo;
 import br.com.gestaorisco.api.service.AbrigoService;
+import br.com.gestaorisco.api.security.UsuarioLogado;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -60,7 +60,7 @@ public class AbrigoController {
     @PutMapping("/{id}/operacao")
     public AbrigoProximoResponse salvarOperacao(@PathVariable Integer id,
                                                 @RequestBody @Valid OperacaoAbrigoRequest req,
-                                                @RequestHeader("X-Usuario-Id") Integer usuarioId) {
+                                                @UsuarioLogado Integer usuarioId) {
         return abrigoService.salvarOperacao(id, req, usuarioId);
     }
 }

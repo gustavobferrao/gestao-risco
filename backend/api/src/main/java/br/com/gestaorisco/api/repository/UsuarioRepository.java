@@ -11,6 +11,9 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
     // Busca usuário pelo e-mail.
     Optional<Usuario> findByEmail(String email);
 
+    // Busca usuário pela conta Google (claim sub do ID token).
+    Optional<Usuario> findByGoogleSub(String googleSub);
+
     // Verifica se já existe usuário com o e-mail informado.
     boolean existsByEmail(String email);
 

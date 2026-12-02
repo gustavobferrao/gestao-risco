@@ -3,6 +3,7 @@ package br.com.gestaorisco.api.controller;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static br.com.gestaorisco.api.controller.TokenDeTeste.logado;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -19,8 +20,11 @@ import br.com.gestaorisco.api.dto.request.EnderecoRequest;
 import br.com.gestaorisco.api.dto.response.EnderecoUsuarioResponse;
 import br.com.gestaorisco.api.exception.RegraNegocioException;
 import br.com.gestaorisco.api.service.EnderecoUsuarioService;
+import org.springframework.context.annotation.Import;
+import br.com.gestaorisco.api.config.SecurityConfig;
 
 @WebMvcTest(UsuarioController.class)
+@Import(SecurityConfig.class)
 class UsuarioControllerTest {
 
     @Autowired MockMvcTester mvc;
@@ -42,7 +46,7 @@ class UsuarioControllerTest {
     void buscar_comEndereco_retorna200() {
         when(enderecoUsuarioService.buscar(1)).thenReturn(Optional.of(resposta()));
 
-        var json = assertThat(mvc.get().uri("/api/usuarios/me/endereco").header("X-Usuario-Id", 1))
+        var json = assertThat(mvc.get().uri("/api/usuarios/me/endereco").with(logado(1)))
             .hasStatus(HttpStatus.OK)
             .bodyJson();
         json.extractingPath("$.cidade").isEqualTo("Petrópolis");
@@ -54,13 +58,13 @@ class UsuarioControllerTest {
     void buscar_semEndereco_retorna204() {
         when(enderecoUsuarioService.buscar(1)).thenReturn(Optional.empty());
 
-        assertThat(mvc.get().uri("/api/usuarios/me/endereco").header("X-Usuario-Id", 1))
+        assertThat(mvc.get().uri("/api/usuarios/me/endereco").with(logado(1)))
             .hasStatus(HttpStatus.NO_CONTENT);
     }
 
     @Test
-    void buscar_semCabecalho_retorna400() {
-        assertThat(mvc.get().uri("/api/usuarios/me/endereco")).hasStatus(HttpStatus.BAD_REQUEST);
+    void buscar_semToken_retorna401() {
+        assertThat(mvc.get().uri("/api/usuarios/me/endereco")).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     // ---- PUT ----
@@ -70,7 +74,7 @@ class UsuarioControllerTest {
         when(enderecoUsuarioService.salvar(eq(1), any(EnderecoRequest.class))).thenReturn(resposta());
 
         assertThat(mvc.put().uri("/api/usuarios/me/endereco")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(BODY_COMPLETO))
             .hasStatus(HttpStatus.OK)
@@ -82,7 +86,7 @@ class UsuarioControllerTest {
     @Test
     void salvar_semConsentimento_retorna400() {
         var json = assertThat(mvc.put().uri("/api/usuarios/me/endereco")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"cep":"25620003","logradouro":"Rua do Imperador","consentimento":false}
@@ -96,7 +100,7 @@ class UsuarioControllerTest {
     @Test
     void salvar_cepInvalido_retorna400() {
         assertThat(mvc.put().uri("/api/usuarios/me/endereco")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"cep":"25620-003","consentimento":true}
@@ -112,7 +116,7 @@ class UsuarioControllerTest {
             .thenThrow(new RegraNegocioException("Santos ainda não é atendida pelo SafeZone."));
 
         assertThat(mvc.put().uri("/api/usuarios/me/endereco")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(BODY_COMPLETO))
             .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
@@ -123,7 +127,7 @@ class UsuarioControllerTest {
 
     @Test
     void remover_retorna204() {
-        assertThat(mvc.delete().uri("/api/usuarios/me/endereco").header("X-Usuario-Id", 1))
+        assertThat(mvc.delete().uri("/api/usuarios/me/endereco").with(logado(1)))
             .hasStatus(HttpStatus.NO_CONTENT);
         verify(enderecoUsuarioService).remover(1);
     }

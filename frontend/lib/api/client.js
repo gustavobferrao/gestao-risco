@@ -1,5 +1,5 @@
 // Cliente HTTP central: toda chamada à API passa por aqui.
-// Concentra URL base, JSON, tratamento de erro e (futuramente) autenticação.
+// Concentra URL base, JSON, tratamento de erro e autenticação (token do SafeZone).
 
 const BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080').replace(/\/$/, '')
 
@@ -14,13 +14,12 @@ const MENSAGENS_PADRAO = {
 }
 
 // Sessão atual, preenchida pelo AuthProvider (lib/auth-context.jsx).
-// Hoje a API identifica o usuário pelo cabeçalho X-Usuario-Id; quando houver JWT,
-// só esta parte muda (vira Authorization: Bearer <token>).
-const sessao = { usuarioId: null, aoPerderSessao: null }
+// A API identifica o usuário pelo token (Authorization: Bearer <token>).
+const sessao = { token: null, aoPerderSessao: null }
 
 /** Chamado pelo AuthProvider ao entrar/sair. */
-export function definirSessao({ usuarioId = null, aoPerderSessao = null } = {}) {
-  sessao.usuarioId = usuarioId
+export function definirSessao({ token = null, aoPerderSessao = null } = {}) {
+  sessao.token = token
   sessao.aoPerderSessao = aoPerderSessao
 }
 
@@ -73,7 +72,7 @@ export async function api(caminho, { metodo = 'GET', corpo, params, headers, sig
       headers: {
         Accept: 'application/json',
         ...(temCorpo && { 'Content-Type': 'application/json' }),
-        ...(sessao.usuarioId && { 'X-Usuario-Id': String(sessao.usuarioId) }),
+        ...(sessao.token && { Authorization: `Bearer ${sessao.token}` }),
         ...headers,
       },
       body: temCorpo ? JSON.stringify(corpo) : undefined,
@@ -92,8 +91,8 @@ export async function api(caminho, { metodo = 'GET', corpo, params, headers, sig
     const mensagem = dados?.erros?.length
       ? dados.erros.join(' ')
       : (dados?.detail ?? MENSAGENS_PADRAO[resposta.status] ?? 'Erro inesperado no servidor. Tente novamente.')
-    // 401 fora do login = sessão inválida: volta para a tela de login.
-    // (no /api/auth/login, 401 é só "e-mail ou senha inválidos" e a tela trata)
+    // 401 fora do login = token ausente, vencido ou inválido: volta para a tela de login.
+    // (em /api/auth/*, 401 é só "e-mail ou senha inválidos" e a tela trata)
     if (resposta.status === 401 && !caminho.startsWith('/api/auth/')) sessao.aoPerderSessao?.()
     throw new ApiError(resposta.status, mensagem, { campos: dados?.campos, erros: dados?.erros })
   }

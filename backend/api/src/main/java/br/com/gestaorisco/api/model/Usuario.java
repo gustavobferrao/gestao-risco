@@ -34,19 +34,24 @@ public class Usuario {
     @Column(name = "nome", nullable = false, length = 150)
     private String nome;
 
-    /** Somente dígitos (11). */
-    @Column(name = "cpf", nullable = false, unique = true, columnDefinition = "CHAR(11)")
+    /** Somente dígitos (11). Nulo para quem entrou pelo Google (script 13). */
+    @Column(name = "cpf", unique = true, columnDefinition = "CHAR(11)")
     private String cpf;
 
-    @Column(name = "telefone", nullable = false, length = 15)
+    /** Nulo para quem entrou pelo Google. */
+    @Column(name = "telefone", length = 15)
     private String telefone;
 
     @Column(name = "email", nullable = false, unique = true, length = 254)
     private String email;
 
-    /** Hash BCrypt. Nunca expor em DTO de saída. */
-    @Column(name = "senha_hash", nullable = false, length = 255)
+    /** Hash BCrypt. Nunca expor em DTO de saída. Nulo para quem só entra pelo Google. */
+    @Column(name = "senha_hash", length = 255)
     private String senhaHash;
+
+    /** Identificador fixo da conta Google (claim sub). O e-mail pode mudar; o sub, não. */
+    @Column(name = "google_sub", unique = true, length = 64)
+    private String googleSub;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "perfil", nullable = false, length = 10)

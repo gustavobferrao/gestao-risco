@@ -148,7 +148,7 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // sem isto, a falta do X-Usuario-Id cairia no handler genérico e viraria 500
+    // sem isto, a falta de um cabeçalho obrigatório cairia no handler genérico e viraria 500
     @ExceptionHandler(MissingRequestHeaderException.class)
     ProblemDetail cabecalhoAusente(MissingRequestHeaderException e){
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,

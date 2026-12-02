@@ -24,9 +24,9 @@ A frente 3 depende da 1: sem login rápido, ninguém para no estande para preenc
 
 - [ ] Nome da faculdade e endereço do campus (coordenadas e áreas da simulação)
 - [ ] Endereço da faculdade só para quem entra pelo QR code do evento, ou para todo usuário novo (recomendado: para todos, mas editável no menu da conta)
-- [ ] Login com senha: manter só para agentes, manter para todos ou remover (recomendado: só para agentes)
-- [ ] CPF e telefone: tornar opcionais (recomendado, por privacidade) ou pedir depois do primeiro login
-- [ ] Nome final da aba: "Meu SOS" (recomendado), "Socorro" ou "Meu pedido de socorro"
+- [x] Login com senha: **mantido para todos** (decidido em 02/12/2026); o Google é um caminho a mais
+- [x] CPF e telefone: **opcionais** para quem entra pelo Google (decidido em 02/12/2026); o cadastro com senha continua pedindo os dois
+- [x] Nome final da aba: **"Meu SOS"** (feito em 02/12/2026)
 - [ ] Plano do Render no dia do evento: gratuito ou Starter por um mês
 
 ---
@@ -96,7 +96,7 @@ ALTER TABLE usuario ADD CONSTRAINT uq_usuario_google_sub UNIQUE (google_sub);
    - devolve um JWT do SafeZone com `sub` = id do usuário e `perfil`, válido por algumas horas.
 3. **`SecurityFilterChain`:** rotas públicas (`GET` de alertas, áreas, abrigos, localidades, previsão, CEP, Swagger e `/api/auth/**`) liberadas; o resto exige token. CORS configurado dentro do Spring Security, reaproveitando `CORS_ALLOWED_ORIGINS`.
 4. **Trocar `@RequestHeader("X-Usuario-Id")`** pelo id que vem do token (`@AuthenticationPrincipal Jwt` ou um helper `usuarioAtual()`) nos 8 controllers. A regra "só agente pode" continua no `UsuarioService.exigirAgente`.
-5. **Login com senha:** conforme a decisão pendente. Se ficar só para agentes, o `/api/auth/login` passa a devolver o mesmo JWT e recusa contas de cidadão.
+5. **Login com senha:** mantido para todos. O `/api/auth/login` e o `/api/auth/cadastro` passam a devolver o mesmo JWT.
 6. **Variáveis novas no Render:** `GOOGLE_CLIENT_ID` e `JWT_SECRET` (uma string aleatória de pelo menos 32 bytes).
 7. **Testes:** atualizar os testes de controller que enviam `X-Usuario-Id` para usar um JWT de teste (`spring-security-test`, `jwt()`).
 

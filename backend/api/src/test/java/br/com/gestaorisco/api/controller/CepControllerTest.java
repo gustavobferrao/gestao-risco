@@ -14,8 +14,11 @@ import br.com.gestaorisco.api.dto.response.CepResponse;
 import br.com.gestaorisco.api.exception.RecursoNaoEncontradoException;
 import br.com.gestaorisco.api.exception.ServicoExternoIndisponivelException;
 import br.com.gestaorisco.api.service.EnderecoUsuarioService;
+import org.springframework.context.annotation.Import;
+import br.com.gestaorisco.api.config.SecurityConfig;
 
 @WebMvcTest(CepController.class)
+@Import(SecurityConfig.class)
 class CepControllerTest {
 
     @Autowired MockMvcTester mvc;

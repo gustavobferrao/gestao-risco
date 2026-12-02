@@ -17,16 +17,20 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import br.com.gestaorisco.api.dto.request.CadastroRequest;
 import br.com.gestaorisco.api.dto.request.LoginRequest;
+import br.com.gestaorisco.api.dto.response.SessaoResponse;
 import br.com.gestaorisco.api.dto.response.UsuarioResponse;
 import br.com.gestaorisco.api.exception.AcessoNegadoException;
 import br.com.gestaorisco.api.exception.CredenciaisInvalidasException;
 import br.com.gestaorisco.api.exception.RegraNegocioException;
+import br.com.gestaorisco.api.integracao.GoogleTokenVerifier;
+import br.com.gestaorisco.api.integracao.GoogleTokenVerifier.GoogleUsuario;
 import br.com.gestaorisco.api.model.OrgaoResponsavel;
 import br.com.gestaorisco.api.model.Usuario;
 import br.com.gestaorisco.api.model.enums.Perfil;
 import br.com.gestaorisco.api.repository.UsuarioRepository;
 import br.com.gestaorisco.api.service.AuthService;
 import br.com.gestaorisco.api.service.EnderecoUsuarioService;
+import br.com.gestaorisco.api.service.TokenService;
 import br.com.gestaorisco.api.dto.request.EnderecoRequest;
 import br.com.gestaorisco.api.service.UsuarioService;
 
@@ -37,6 +41,8 @@ class AuthServiceTest {
     @Mock PasswordEncoder passwordEncoder;
     @Mock UsuarioService usuarioService;
     @Mock EnderecoUsuarioService enderecoUsuarioService;
+    @Mock TokenService tokenService;
+    @Mock GoogleTokenVerifier googleTokenVerifier;
 
     @InjectMocks AuthService service;
 
@@ -74,8 +80,12 @@ class AuthServiceTest {
             return u;
         });
 
-        UsuarioResponse resp = service.cadastrar(cadastro());
+        when(tokenService.emitir(any())).thenReturn("TOKEN");
 
+        SessaoResponse sessao = service.cadastrar(cadastro());
+        UsuarioResponse resp = sessao.usuario();
+
+        assertThat(sessao.token()).isEqualTo("TOKEN");
         verify(usuarioRepository).save(captor.capture());
         Usuario salvo = captor.getValue();
         assertThat(salvo.getNome()).isEqualTo("Maria");
@@ -156,8 +166,12 @@ class AuthServiceTest {
             .thenReturn(Optional.of(usuarioSalvo(Perfil.CIDADAO, null)));
         when(passwordEncoder.matches("senhaForte123", "HASH")).thenReturn(true);
 
-        UsuarioResponse resp = service.login(new LoginRequest("maria@email.com", "senhaForte123"));
+        when(tokenService.emitir(argThat(u -> u.getId() == 1))).thenReturn("TOKEN");
 
+        SessaoResponse sessao = service.login(new LoginRequest("maria@email.com", "senhaForte123"));
+        UsuarioResponse resp = sessao.usuario();
+
+        assertThat(sessao.token()).isEqualTo("TOKEN");
         assertThat(resp.id()).isEqualTo(1);
         assertThat(resp.email()).isEqualTo("maria@email.com");
         assertThat(resp.perfil()).isEqualTo(Perfil.CIDADAO);
@@ -173,7 +187,7 @@ class AuthServiceTest {
             .thenReturn(Optional.of(usuarioSalvo(Perfil.AGENTE, orgao)));
         when(passwordEncoder.matches("senhaForte123", "HASH")).thenReturn(true);
 
-        UsuarioResponse resp = service.login(new LoginRequest("maria@email.com", "senhaForte123"));
+        UsuarioResponse resp = service.login(new LoginRequest("maria@email.com", "senhaForte123")).usuario();
 
         assertThat(resp.perfil()).isEqualTo(Perfil.AGENTE);
         assertThat(resp.orgaoId()).isEqualTo(3);
@@ -215,6 +229,126 @@ class AuthServiceTest {
         assertThat(emailErrado).isInstanceOf(CredenciaisInvalidasException.class);
         assertThat(senhaErrada).isInstanceOf(CredenciaisInvalidasException.class)
             .hasMessage(emailErrado.getMessage());
+    }
+
+    // conta só do Google (sem senha): mesma resposta de senha errada, sem chamar o BCrypt
+    @Test
+    void login_contaSoDoGoogle_lancaCredenciaisInvalidas(){
+        Usuario soGoogle = usuarioSalvo(Perfil.CIDADAO, null);
+        soGoogle.setSenhaHash(null);
+        soGoogle.setGoogleSub("google-123");
+        when(usuarioRepository.findByEmail("maria@email.com")).thenReturn(Optional.of(soGoogle));
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("maria@email.com", "qualquer")))
+            .isInstanceOf(CredenciaisInvalidasException.class)
+            .hasMessage("E-mail ou senha inválidos");
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    // ===================== entrarComGoogle =====================
+
+    // primeiro acesso: cria CIDADAO só com nome, e-mail e sub; sem CPF, telefone, senha ou órgão
+    @Test
+    void google_contaNova_criaCidadaoSemDadosExtras(){
+        when(googleTokenVerifier.verificar("ID")).thenReturn(new GoogleUsuario("google-123", "Ana@Gmail.com", "Ana Souza"));
+        when(usuarioRepository.findByGoogleSub("google-123")).thenReturn(Optional.empty());
+        when(usuarioRepository.findByEmail("ana@gmail.com")).thenReturn(Optional.empty());
+        when(usuarioRepository.save(any())).thenAnswer(inv -> {
+            Usuario u = inv.getArgument(0);
+            u.setId(42);
+            return u;
+        });
+        when(tokenService.emitir(any())).thenReturn("TOKEN");
+
+        SessaoResponse sessao = service.entrarComGoogle("ID");
+
+        verify(usuarioRepository).save(captor.capture());
+        Usuario criado = captor.getValue();
+        assertThat(criado.getNome()).isEqualTo("Ana Souza");
+        assertThat(criado.getEmail()).isEqualTo("ana@gmail.com"); // e-mail normalizado
+        assertThat(criado.getGoogleSub()).isEqualTo("google-123");
+        assertThat(criado.getPerfil()).isEqualTo(Perfil.CIDADAO);
+        assertThat(criado.getCpf()).isNull();
+        assertThat(criado.getTelefone()).isNull();
+        assertThat(criado.getSenhaHash()).isNull();
+        assertThat(criado.getOrgao()).isNull();
+        assertThat(sessao.token()).isEqualTo("TOKEN");
+        assertThat(sessao.usuario().id()).isEqualTo(42);
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    // conta Google sem nome: usa a parte do e-mail antes do @
+    @Test
+    void google_semNome_usaInicioDoEmail(){
+        when(googleTokenVerifier.verificar("ID")).thenReturn(new GoogleUsuario("google-9", "joao.silva@gmail.com", null));
+        when(usuarioRepository.findByGoogleSub("google-9")).thenReturn(Optional.empty());
+        when(usuarioRepository.findByEmail("joao.silva@gmail.com")).thenReturn(Optional.empty());
+        when(usuarioRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.entrarComGoogle("ID");
+
+        verify(usuarioRepository).save(captor.capture());
+        assertThat(captor.getValue().getNome()).isEqualTo("joao.silva");
+    }
+
+    // já entrou pelo Google antes: acha pelo sub, não cria nem procura por e-mail
+    @Test
+    void google_subConhecido_entraSemCriar(){
+        Usuario existente = usuarioSalvo(Perfil.CIDADAO, null);
+        existente.setGoogleSub("google-123");
+        when(googleTokenVerifier.verificar("ID")).thenReturn(new GoogleUsuario("google-123", "maria@email.com", "Maria"));
+        when(usuarioRepository.findByGoogleSub("google-123")).thenReturn(Optional.of(existente));
+
+        SessaoResponse sessao = service.entrarComGoogle("ID");
+
+        assertThat(sessao.usuario().id()).isEqualTo(1);
+        verify(usuarioRepository, never()).findByEmail(any());
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    // agente já cadastrado com senha entra pelo Google com o mesmo e-mail: grava o sub e continua agente
+    @Test
+    void google_agenteJaCadastrado_vinculaSubEContinuaAgente(){
+        OrgaoResponsavel orgao = new OrgaoResponsavel();
+        orgao.setId(3);
+        Usuario agente = usuarioSalvo(Perfil.AGENTE, orgao);
+        when(googleTokenVerifier.verificar("ID")).thenReturn(new GoogleUsuario("google-777", "maria@email.com", "Maria"));
+        when(usuarioRepository.findByGoogleSub("google-777")).thenReturn(Optional.empty());
+        when(usuarioRepository.findByEmail("maria@email.com")).thenReturn(Optional.of(agente));
+
+        SessaoResponse sessao = service.entrarComGoogle("ID");
+
+        assertThat(agente.getGoogleSub()).isEqualTo("google-777");
+        assertThat(agente.getSenhaHash()).isEqualTo("HASH"); // a senha continua valendo
+        assertThat(sessao.usuario().perfil()).isEqualTo(Perfil.AGENTE);
+        assertThat(sessao.usuario().orgaoId()).isEqualTo(3);
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    // e-mail já ligado a OUTRA conta Google: recusa, não troca o dono
+    @Test
+    void google_emailDeOutraContaGoogle_lancaCredenciaisInvalidas(){
+        Usuario existente = usuarioSalvo(Perfil.CIDADAO, null);
+        existente.setGoogleSub("google-antigo");
+        when(googleTokenVerifier.verificar("ID")).thenReturn(new GoogleUsuario("google-novo", "maria@email.com", "Maria"));
+        when(usuarioRepository.findByGoogleSub("google-novo")).thenReturn(Optional.empty());
+        when(usuarioRepository.findByEmail("maria@email.com")).thenReturn(Optional.of(existente));
+
+        assertThatThrownBy(() -> service.entrarComGoogle("ID"))
+            .isInstanceOf(CredenciaisInvalidasException.class);
+        assertThat(existente.getGoogleSub()).isEqualTo("google-antigo");
+        verifyNoInteractions(tokenService);
+    }
+
+    // token recusado pelo verificador: nada é consultado nem criado
+    @Test
+    void google_tokenInvalido_naoConsultaNemCria(){
+        when(googleTokenVerifier.verificar("FALSO"))
+            .thenThrow(new CredenciaisInvalidasException("Não foi possível confirmar o login com Google. Tente de novo."));
+
+        assertThatThrownBy(() -> service.entrarComGoogle("FALSO"))
+            .isInstanceOf(CredenciaisInvalidasException.class);
+        verifyNoInteractions(usuarioRepository, tokenService);
     }
 
     // ===================== cadastrarAgente =====================

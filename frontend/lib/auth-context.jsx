@@ -4,10 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { definirSessao } from '@/lib/api/client'
 import { authService } from '@/lib/api/services'
 
-// Sessão guardada no navegador para sobreviver ao recarregar a página.
-// ATENÇÃO: sem token, isto é só conveniência, não segurança — a API ainda confia
-// no X-Usuario-Id. A segurança de verdade vem com o JWT (etapa seguinte).
-const CHAVE_STORAGE = 'safezone.usuario'
+// Sessão guardada no navegador para sobreviver ao recarregar a página:
+// o token do SafeZone (a API só confia nele) e os dados do usuário para a tela.
+const CHAVE_STORAGE = 'safezone.sessao'
+// formato antigo (sem token, do tempo do X-Usuario-Id): é descartado
+const CHAVE_STORAGE_ANTIGA = 'safezone.usuario'
 
 const AuthContext = createContext(null)
 
@@ -35,10 +36,25 @@ function paraSessao(u) {
   }
 }
 
-function lerStorage() {
+/** Instante (ms) em que o token vence, lido do próprio JWT; null se não der para ler. */
+function venceEm(token) {
   try {
-    const bruto = localStorage.getItem(CHAVE_STORAGE)
-    return bruto ? JSON.parse(bruto) : null
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const { exp } = JSON.parse(atob(payload))
+    return typeof exp === 'number' ? exp * 1000 : null
+  } catch {
+    return null
+  }
+}
+
+/** Sessão salva ainda válida, ou null (sem sessão, formato antigo ou token vencido). */
+function lerStorage() {
+  localStorage.removeItem(CHAVE_STORAGE_ANTIGA)
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE_STORAGE))
+    if (!salvo?.token || !salvo.usuario?.id) return null
+    const vence = venceEm(salvo.token)
+    return vence && vence > Date.now() ? salvo : null
   } catch {
     return null
   }
@@ -54,23 +70,26 @@ export function AuthProvider({ children }) {
     setUsuario(null)
   }, [])
 
-  // o cliente HTTP precisa do id ANTES de as telas logadas buscarem dados
+  // o cliente HTTP precisa do token ANTES de as telas logadas buscarem dados.
+  // resposta = { token, usuario } (login, cadastro ou Google)
   const iniciarSessao = useCallback(
-    (dadosApi) => {
-      const sessao = paraSessao(dadosApi)
-      definirSessao({ usuarioId: sessao.id, aoPerderSessao: sair })
-      localStorage.setItem(CHAVE_STORAGE, JSON.stringify(sessao))
-      setUsuario(sessao)
-      return sessao
+    ({ token, usuario: dadosApi }) => {
+      const usuarioSessao = paraSessao(dadosApi)
+      definirSessao({ token, aoPerderSessao: sair })
+      localStorage.setItem(CHAVE_STORAGE, JSON.stringify({ token, usuario: usuarioSessao }))
+      setUsuario(usuarioSessao)
+      return usuarioSessao
     },
     [sair],
   )
 
   useEffect(() => {
     const salvo = lerStorage()
-    if (salvo?.id) {
-      definirSessao({ usuarioId: salvo.id, aoPerderSessao: sair })
-      setUsuario(salvo)
+    if (salvo) {
+      definirSessao({ token: salvo.token, aoPerderSessao: sair })
+      setUsuario(salvo.usuario)
+    } else {
+      localStorage.removeItem(CHAVE_STORAGE)
     }
     setPronto(true)
   }, [sair])
@@ -80,9 +99,14 @@ export function AuthProvider({ children }) {
     [iniciarSessao],
   )
 
+  const entrarComGoogle = useCallback(
+    async (idToken) => iniciarSessao(await authService.google(idToken)),
+    [iniciarSessao],
+  )
+
   const valor = useMemo(
-    () => ({ usuario, pronto, entrar, iniciarSessao, sair }),
-    [usuario, pronto, entrar, iniciarSessao, sair],
+    () => ({ usuario, pronto, entrar, entrarComGoogle, iniciarSessao, sair }),
+    [usuario, pronto, entrar, entrarComGoogle, iniciarSessao, sair],
   )
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>

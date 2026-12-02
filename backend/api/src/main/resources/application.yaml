@@ -32,3 +32,13 @@ app:
   cors:
     # origem do front Next.js (pnpm dev). Para mais de uma, separe por vírgula.
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+
+  jwt:
+    # chave que assina o token do SafeZone (HS256): string aleatória com pelo menos 32 bytes.
+    # Sem padrão de propósito: a API não sobe sem ela.
+    secret: ${JWT_SECRET:}
+    expiracao-horas: ${JWT_EXPIRACAO_HORAS:12}
+
+  google:
+    # ID do cliente OAuth (Google Cloud). Vazio = login com Google desligado.
+    client-id: ${GOOGLE_CLIENT_ID:}

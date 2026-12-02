@@ -3,6 +3,7 @@ package br.com.gestaorisco.api.controller;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static br.com.gestaorisco.api.controller.TokenDeTeste.logado;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -25,8 +26,11 @@ import br.com.gestaorisco.api.exception.RecursoNaoEncontradoException;
 import br.com.gestaorisco.api.model.enums.NivelRisco;
 import br.com.gestaorisco.api.model.enums.Zona;
 import br.com.gestaorisco.api.service.AreaRiscoService;
+import org.springframework.context.annotation.Import;
+import br.com.gestaorisco.api.config.SecurityConfig;
 
 @WebMvcTest(AreaRiscoController.class)
+@Import(SecurityConfig.class)
 class AreaRiscoControllerTest {
 
     @Autowired MockMvcTester mvc;
@@ -119,7 +123,7 @@ class AreaRiscoControllerTest {
         when(areaRiscoService.registrarOcorrencia(eq(5), any(), eq(1))).thenReturn(item);
 
         var resposta = assertThat(mvc.post().uri("/api/areas-risco/5/ocorrencias")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(OCORRENCIA_VALIDA))
             .hasStatus(HttpStatus.CREATED)
@@ -132,7 +136,7 @@ class AreaRiscoControllerTest {
     @Test
     void registrarOcorrencia_semEvento_retorna400() {
         assertThat(mvc.post().uri("/api/areas-risco/5/ocorrencias")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"dataOcorrencia":"2026-01-15T08:30:00"}
@@ -147,7 +151,7 @@ class AreaRiscoControllerTest {
     @Test
     void registrarOcorrencia_dataFutura_retorna400() {
         assertThat(mvc.post().uri("/api/areas-risco/5/ocorrencias")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"eventoId":2,"dataOcorrencia":"2999-01-01T00:00:00"}
@@ -166,7 +170,7 @@ class AreaRiscoControllerTest {
             .thenThrow(new AcessoNegadoException("Operação permitida apenas para agentes."));
 
         assertThat(mvc.post().uri("/api/areas-risco/5/ocorrencias")
-                .header("X-Usuario-Id", 7)
+                .with(logado(7))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(OCORRENCIA_VALIDA))
             .hasStatus(HttpStatus.FORBIDDEN);
@@ -179,7 +183,7 @@ class AreaRiscoControllerTest {
             .thenThrow(new RecursoNaoEncontradoException("Área de risco 99 não encontrada"));
 
         assertThat(mvc.post().uri("/api/areas-risco/99/ocorrencias")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(OCORRENCIA_VALIDA))
             .hasStatus(HttpStatus.NOT_FOUND);
