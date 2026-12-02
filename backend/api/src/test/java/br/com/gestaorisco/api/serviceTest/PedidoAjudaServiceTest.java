@@ -33,6 +33,7 @@ import br.com.gestaorisco.api.repository.AreaRiscoRepository;
 import br.com.gestaorisco.api.repository.LocalidadeRepository;
 import br.com.gestaorisco.api.repository.PedidoAjudaRepository;
 import br.com.gestaorisco.api.service.PedidoAjudaService;
+import br.com.gestaorisco.api.service.SimulacaoService;
 import br.com.gestaorisco.api.service.UsuarioService;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,6 +43,7 @@ class PedidoAjudaServiceTest {
     @Mock AreaRiscoRepository areaRiscoRepository;
     @Mock LocalidadeRepository localidadeRepository;
     @Mock UsuarioService usuarioService;
+    @Mock SimulacaoService simulacaoService;
 
     @InjectMocks PedidoAjudaService service;
 
@@ -140,7 +142,7 @@ class PedidoAjudaServiceTest {
         assertThat(salvo.getDescricao()).isEqualTo("Alagamento");
         assertThat(salvo.getUsuario().getId()).isEqualTo(1);
         assertThat(resp.areaRiscoId()).isEqualTo(5);
-        verify(areaRiscoRepository, never()).maisProxima(anyDouble(), anyDouble(), anyDouble());
+        verify(areaRiscoRepository, never()).maisProxima(anyDouble(), anyDouble(), anyDouble(), anyBoolean());
     }
 
     // areaRiscoId que não existe lança recurso não encontrado e nada é salvo
@@ -161,7 +163,7 @@ class PedidoAjudaServiceTest {
         var req = new PedidoAjudaRequest("Deslizamento", null,
             new BigDecimal("-23.5"), new BigDecimal("-46.6"));
         when(usuarioService.buscar(1)).thenReturn(usuario());
-        when(areaRiscoRepository.maisProxima(-23.5, -46.6, 5.0)).thenReturn(Optional.of(7));
+        when(areaRiscoRepository.maisProxima(-23.5, -46.6, 5.0, false)).thenReturn(Optional.of(7));
         when(areaRiscoRepository.findById(7)).thenReturn(Optional.of(area(7)));
         saveDevolveArgumento();
 
@@ -170,7 +172,7 @@ class PedidoAjudaServiceTest {
         assertThat(resp.areaRiscoId()).isEqualTo(7);
         assertThat(resp.latitude()).isEqualByComparingTo("-23.5");
         assertThat(resp.longitude()).isEqualByComparingTo("-46.6");
-        verify(areaRiscoRepository).maisProxima(-23.5, -46.6, 5.0);
+        verify(areaRiscoRepository).maisProxima(-23.5, -46.6, 5.0, false);
     }
 
     // só coordenadas e nenhuma área no raio: pedido é salvo sem área
@@ -179,7 +181,7 @@ class PedidoAjudaServiceTest {
         var req = new PedidoAjudaRequest("Deslizamento", null,
             new BigDecimal("-23.5"), new BigDecimal("-46.6"));
         when(usuarioService.buscar(1)).thenReturn(usuario());
-        when(areaRiscoRepository.maisProxima(-23.5, -46.6, 5.0)).thenReturn(Optional.empty());
+        when(areaRiscoRepository.maisProxima(-23.5, -46.6, 5.0, false)).thenReturn(Optional.empty());
         saveDevolveArgumento();
 
         PedidoAjudaResponse resp = service.abrir(req, 1);
@@ -219,7 +221,7 @@ class PedidoAjudaServiceTest {
     // status nulo traz os pedidos em aberto (ABERTO e EM_ATENDIMENTO)
     @Test
     void fila_statusNulo_trazEmAberto(){
-        when(pedidoAjudaRepository.fila(Set.of(StatusPedido.ABERTO, StatusPedido.EM_ATENDIMENTO), null, null))
+        when(pedidoAjudaRepository.fila(Set.of(StatusPedido.ABERTO, StatusPedido.EM_ATENDIMENTO), null, null, false))
             .thenReturn(List.of(pedido(StatusPedido.ABERTO)));
 
         List<PedidoAjudaResponse> resp = service.fila(null, null, null, 1);
@@ -230,7 +232,7 @@ class PedidoAjudaServiceTest {
     // status, cidade e área são repassados ao repository
     @Test
     void fila_filtros_repassados(){
-        when(pedidoAjudaRepository.fila(Set.of(StatusPedido.EM_ATENDIMENTO), "3303906", 9))
+        when(pedidoAjudaRepository.fila(Set.of(StatusPedido.EM_ATENDIMENTO), "3303906", 9, false))
             .thenReturn(List.of(pedido(StatusPedido.EM_ATENDIMENTO), pedido(StatusPedido.EM_ATENDIMENTO)));
 
         List<PedidoAjudaResponse> resp = service.fila(StatusPedido.EM_ATENDIMENTO, "3303906", 9, 1);
@@ -249,12 +251,80 @@ class PedidoAjudaServiceTest {
         verifyNoInteractions(pedidoAjudaRepository);
     }
 
+    // ===================== simulação =====================
+
+    // SOS de quem está na simulação sai marcado e só procura áreas da simulação
+    @Test
+    void abrir_emSimulacao_marcaPedidoEBuscaAreaDaSimulacao(){
+        Usuario u = usuario();
+        var req = new PedidoAjudaRequest("Alagamento", null, new BigDecimal("-23.5"), new BigDecimal("-46.6"));
+        when(usuarioService.buscar(1)).thenReturn(u);
+        when(simulacaoService.estaNaSimulacao(u)).thenReturn(true);
+        when(areaRiscoRepository.maisProxima(-23.5, -46.6, 5.0, true)).thenReturn(Optional.empty());
+        saveDevolveArgumento();
+
+        service.abrir(req, 1);
+
+        verify(pedidoAjudaRepository).save(captor.capture());
+        assertThat(captor.getValue().isSimulacao()).isTrue();
+    }
+
+    // na simulação, área real informada não existe para ele (e vice-versa)
+    @Test
+    void abrir_emSimulacao_areaReal_lancaNaoEncontrado(){
+        Usuario u = usuario();
+        when(usuarioService.buscar(1)).thenReturn(u);
+        when(simulacaoService.estaNaSimulacao(u)).thenReturn(true);
+        when(areaRiscoRepository.findById(5)).thenReturn(Optional.of(area(5)));
+
+        assertThatThrownBy(() -> service.abrir(new PedidoAjudaRequest("Alagamento", 5, null, null), 1))
+            .isInstanceOf(RecursoNaoEncontradoException.class);
+        verify(pedidoAjudaRepository, never()).save(any());
+    }
+
+    // "meus" de quem está na simulação: só os pedidos feitos nela
+    @Test
+    void meus_emSimulacao_buscaPedidosDaSimulacao(){
+        Usuario u = usuario();
+        when(usuarioService.buscar(1)).thenReturn(u);
+        when(simulacaoService.estaNaSimulacao(u)).thenReturn(true);
+        when(pedidoAjudaRepository.findByUsuarioIdAndSimulacaoOrderByDataHoraSolicitacaoDesc(1, true)).thenReturn(List.of());
+
+        assertThat(service.meus(1)).isEmpty();
+        verify(pedidoAjudaRepository).findByUsuarioIdAndSimulacaoOrderByDataHoraSolicitacaoDesc(1, true);
+    }
+
+    // fila do agente na simulação: só os pedidos dela
+    @Test
+    void fila_agenteEmSimulacao_filtraPedidosDaSimulacao(){
+        Usuario agente = usuario();
+        when(usuarioService.exigirAgente(1)).thenReturn(agente);
+        when(simulacaoService.estaNaSimulacao(agente)).thenReturn(true);
+        when(pedidoAjudaRepository.fila(any(), any(), any(), eq(true))).thenReturn(List.of());
+
+        service.fila(null, null, null, 1);
+
+        verify(pedidoAjudaRepository).fila(any(), any(), any(), eq(true));
+    }
+
+    // agente fora da simulação não mexe em pedido da simulação
+    @Test
+    void alterarStatus_pedidoDaSimulacao_agenteFora_lancaNaoEncontrado(){
+        PedidoAjuda p = pedido(StatusPedido.ABERTO);
+        p.setSimulacao(true);
+        when(pedidoAjudaRepository.findById(10)).thenReturn(Optional.of(p));
+
+        assertThatThrownBy(() -> service.alterarStatus(10, StatusPedido.EM_ATENDIMENTO, 1))
+            .isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThat(p.getStatus()).isEqualTo(StatusPedido.ABERTO);
+    }
+
     // ===================== meus =====================
 
     // retorna os pedidos do usuário convertidos para response
     @Test
     void meus_retornaPedidosDoUsuario(){
-        when(pedidoAjudaRepository.findByUsuarioIdOrderByDataHoraSolicitacaoDesc(1))
+        when(pedidoAjudaRepository.findByUsuarioIdAndSimulacaoOrderByDataHoraSolicitacaoDesc(1, false))
             .thenReturn(List.of(pedido(StatusPedido.ABERTO), pedido(StatusPedido.CONCLUIDO)));
 
         List<PedidoAjudaResponse> resp = service.meus(1);
@@ -267,7 +337,7 @@ class PedidoAjudaServiceTest {
     // usuário sem pedidos recebe lista vazia
     @Test
     void meus_semPedidos_retornaListaVazia(){
-        when(pedidoAjudaRepository.findByUsuarioIdOrderByDataHoraSolicitacaoDesc(1)).thenReturn(List.of());
+        when(pedidoAjudaRepository.findByUsuarioIdAndSimulacaoOrderByDataHoraSolicitacaoDesc(1, false)).thenReturn(List.of());
 
         assertThat(service.meus(1)).isEmpty();
     }

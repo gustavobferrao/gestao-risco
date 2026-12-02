@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ClaimPage } from '@/components/claim-page'
-import { CriticalAlertTakeover } from '@/components/critical-alert-takeover'
+import { AlertTakeover } from '@/components/alert-takeover'
 import { AgentApp } from '@/components/agent/agent-app'
 import { ForecastPage } from '@/components/forecast-page'
 import { LoginScreen } from '@/components/login-screen'
@@ -10,11 +10,19 @@ import { MapPage } from '@/components/map-page'
 import { Navbar } from '@/components/navbar'
 import { Overview } from '@/components/overview'
 import { PreferencesPage } from '@/components/preferences-page'
+import { SimulacaoCaixa } from '@/components/simulacao-caixa'
+import { useSimulacao } from '@/lib/use-simulacao'
 import { SOSButton } from '@/components/sos-button'
 import { SignupFlow } from '@/components/signup/signup-flow'
 import { resumoPets } from '@/components/pet-toggle-fields'
 import { areaDoAlertaMaisGrave, medirAPartirDe } from '@/lib/api/adapters'
-import { abrigosService, alertasService, avisosSeguroService, enderecoService, pedidosService } from '@/lib/api/services'
+import {
+  abrigosService,
+  alertasService,
+  avisosSeguroService,
+  enderecoService,
+  pedidosService,
+} from '@/lib/api/services'
 import { useApi } from '@/lib/api/use-api'
 import { useAuth } from '@/lib/auth-context'
 import { useDetalheArea } from '@/lib/use-detalhe-area'
@@ -22,11 +30,33 @@ import { useAlertasDispensados } from '@/lib/use-alertas-dispensados'
 import { useLocalizacao } from '@/lib/use-localizacao'
 
 const INTERVALO_ATUALIZACAO_MS = 60 * 1000
+// na simulação do simpósio o alerta do agente precisa chegar em segundos
+const INTERVALO_SIMULACAO_MS = 5 * 1000
+// ordem da tela cheia: o alerta mais grave ainda não visto aparece primeiro
+const ORDEM_SEVERIDADE = { critico: 0, alto: 1, medio: 2, info: 3 }
 // o chamado muda quando o agente atende: atualiza mais rápido que os alertas
 const INTERVALO_CHAMADO_MS = 20 * 1000
 // abrigos ativos da cidade: o bastante para achar o mais perto da área do alerta
 const LIMITE_ABRIGOS = 50
 const AGUARDANDO = new Promise(() => {})
+// depois de concluído, a aba "Meu SOS" ainda mostra "Concluído" por este tempo
+const MINUTOS_CONCLUIDO_NA_ABA = 60
+
+/**
+ * Situação do SOS para o indicador da aba: 'recebido' (aguardando),
+ * 'atendimento' (equipe a caminho), 'concluido' (recente) ou null (aba neutra).
+ */
+function situacaoDoSOS(chamadoAtivo, ultimoChamado) {
+  if (chamadoAtivo) return chamadoAtivo.status
+  if (
+    ultimoChamado?.status === 'concluido' &&
+    ultimoChamado.minutosDesdeEncerramento !== null &&
+    ultimoChamado.minutosDesdeEncerramento < MINUTOS_CONCLUIDO_NA_ABA
+  ) {
+    return 'concluido'
+  }
+  return null
+}
 
 function Dashboard({ onLogout }) {
   const [view, setView] = useState('overview')
@@ -35,12 +65,16 @@ function Dashboard({ onLogout }) {
   const { usuario } = useAuth()
   const { foiDispensado, dispensar } = useAlertasDispensados(usuario?.id)
 
+  // simulação do simpósio: a caixa só aparece com ela ativa na API.
+  // No modo, o participante "está" no local da simulação (o endereço real não muda).
+  const { simulacao, emSimulacao, entrar: entrarSimulacao, sair: sairSimulacao } = useSimulacao()
+
   // endereço do cadastro: define a cidade de referência (as distâncias partem do centro dela).
   // undefined enquanto carrega; null se o usuário não informou (ou se a busca falhou).
   const enderecoReq = useApi((signal) => enderecoService.buscar({ signal }), [])
   const endereco = enderecoReq.carregando && enderecoReq.dados === null ? undefined : (enderecoReq.dados ?? null)
 
-  const localizacao = useLocalizacao({ endereco })
+  const localizacao = useLocalizacao({ endereco, simulacao: emSimulacao ? simulacao : null })
   const ibge = localizacao.cidade?.codigoIbge
   const semLocal = localizacao.origem === 'sem-local'
 
@@ -70,17 +104,19 @@ function Dashboard({ onLogout }) {
     return () => clearInterval(id)
   }, [recarregarPedidos])
   const pedidos = pedidosReq.dados ?? []
-  // "Meu chamado" mostra o pedido em aberto mais recente; sem nenhum, o último encerrado
+  // "Meu SOS" mostra o pedido em aberto mais recente; sem nenhum, o último encerrado
   const chamadoAtivo = pedidos.find((p) => p.ativo) ?? null
   const chamado = chamadoAtivo ?? pedidos[0] ?? null
   const pedidosAtivos = pedidos.filter((p) => p.ativo).length
+  const situacaoSOS = situacaoDoSOS(chamadoAtivo, pedidos[0])
 
   // alertas são críticos: atualiza periodicamente sem recarregar a página
+  // (na simulação, a cada poucos segundos, para o alerta do agente aparecer na hora)
   const recarregarAlertas = alertasReq.recarregar
   useEffect(() => {
-    const id = setInterval(recarregarAlertas, INTERVALO_ATUALIZACAO_MS)
+    const id = setInterval(recarregarAlertas, emSimulacao ? INTERVALO_SIMULACAO_MS : INTERVALO_ATUALIZACAO_MS)
     return () => clearInterval(id)
-  }, [recarregarAlertas])
+  }, [recarregarAlertas, emSimulacao])
 
   // cancelado = emitido por engano; não aparece para o cidadão.
   // O morador vê só os alertas da cidade dele (sem cidade definida, vê todos).
@@ -92,23 +128,43 @@ function Dashboard({ onLogout }) {
     [alertasReq.dados, ibge],
   )
 
-  // Com alerta ativo na cidade, os abrigos são medidos a partir da área do alerta
-  // mais grave (é de lá que o morador sai); sem alerta, a partir do centro.
-  const abrigos = useMemo(
-    () => medirAPartirDe(abrigosReq.dados ?? [], areaDoAlertaMaisGrave(alertas, ibge)),
-    [abrigosReq.dados, alertas, ibge],
-  )
+  // Na simulação, os abrigos são medidos a partir do local da simulação (a faculdade).
+  // Fora dela, com alerta ativo na cidade, a partir da área do alerta mais grave
+  // (é de lá que o morador sai); sem alerta, a partir do centro.
+  const coordsSimulacao = emSimulacao ? localizacao.coords : null
+  const localSimulacao = emSimulacao ? localizacao.local : null
+  const abrigos = useMemo(() => {
+    const referencia = coordsSimulacao
+      ? { coords: coordsSimulacao, nome: localSimulacao }
+      : areaDoAlertaMaisGrave(alertas, ibge)
+    return medirAPartirDe(abrigosReq.dados ?? [], referencia)
+  }, [abrigosReq.dados, alertas, ibge, coordsSimulacao, localSimulacao])
 
   const alertaCritico = alertas.find((a) => a.status === 'ativo' && a.nivel_severidade === 'critico')
   const abrigo = abrigos.find((a) => a.recomendado)
 
-  // A tela cheia aparece uma vez por alerta crítico: fechar fica salvo no navegador.
-  // Handlers estáveis (useCallback) para o takeover não reconfigurar a cada render.
+  // A tela cheia aparece uma vez por alerta ativo (de qualquer nível): fechar fica salvo
+  // no navegador. Com mais de um, o mais grave primeiro. Quem já avisou "estou seguro"
+  // depois da emissão (ou respondendo a esse alerta) não a vê de novo.
   const idCritico = alertaCritico?.id
-  const mostrarTakeover = Boolean(alertaCritico) && seguroConhecido && !seguro && !foiDispensado(idCritico)
+  const alertaTela = useMemo(() => {
+    const jaSeguro = (a) =>
+      Boolean(avisoSeguro) &&
+      (avisoSeguro.alertaId === a.id || new Date(avisoSeguro.dataHora) >= new Date(a.dataEmissao))
+    return alertas
+      .filter((a) => a.status === 'ativo' && !foiDispensado(a.id) && !jaSeguro(a))
+      .sort(
+        (x, y) =>
+          (ORDEM_SEVERIDADE[x.nivel_severidade] ?? 9) - (ORDEM_SEVERIDADE[y.nivel_severidade] ?? 9) ||
+          new Date(y.dataEmissao) - new Date(x.dataEmissao),
+      )[0]
+  }, [alertas, foiDispensado, avisoSeguro])
+  const idTela = alertaTela?.id
+  const mostrarTakeover = Boolean(alertaTela) && seguroConhecido
+  // Handlers estáveis (useCallback) para o takeover não reconfigurar a cada render.
   const fecharTakeover = useCallback(() => {
-    if (idCritico !== undefined) dispensar(idCritico)
-  }, [idCritico, dispensar])
+    if (idTela !== undefined) dispensar(idTela)
+  }, [idTela, dispensar])
 
   // Grava o aviso de "estou seguro". Respondendo ao alerta crítico, liga o aviso a ele
   // e à área dele na cidade. Em erro, a promessa é rejeitada.
@@ -121,18 +177,22 @@ function Dashboard({ onLogout }) {
     },
     [ibge, recarregarSeguro],
   )
-  const areaDoCritico = alertaCritico?.areas.find((ar) => ar.codigoIbge === ibge)?.id
-  const seguroNoAlerta = useCallback(async () => {
-    try {
-      await avisarSeguro({ alertaId: idCritico, areaId: areaDoCritico })
-    } catch (e) {
-      setErroSeguro(e?.message ?? 'Não foi possível enviar o aviso. Tente de novo.')
-    }
-  }, [avisarSeguro, idCritico, areaDoCritico])
+  // "estou seguro" respondendo a um alerta: liga o aviso a ele e à área dele na cidade
+  const avisarSeguroNoAlerta = useCallback(
+    async (alerta) => {
+      try {
+        await avisarSeguro({ alertaId: alerta?.id, areaId: alerta?.areas.find((ar) => ar.codigoIbge === ibge)?.id })
+      } catch (e) {
+        setErroSeguro(e?.message ?? 'Não foi possível enviar o aviso. Tente de novo.')
+      }
+    },
+    [avisarSeguro, ibge],
+  )
+  const seguroNoAlerta = useCallback(() => avisarSeguroNoAlerta(alertaCritico), [avisarSeguroNoAlerta, alertaCritico])
   const seguroPeloTakeover = useCallback(async () => {
-    await seguroNoAlerta()
+    await avisarSeguroNoAlerta(alertaTela)
     fecharTakeover()
-  }, [seguroNoAlerta, fecharTakeover])
+  }, [avisarSeguroNoAlerta, alertaTela, fecharTakeover])
   const desfazerSeguro = useCallback(async () => {
     if (!avisoSeguro) return
     setErroSeguro(null)
@@ -179,7 +239,7 @@ function Dashboard({ onLogout }) {
 
   return (
     <div className="min-h-screen bg-bg text-ink">
-      <Navbar view={view} onNavigate={navegar} onLogout={onLogout} />
+      <Navbar view={view} onNavigate={navegar} onLogout={onLogout} situacaoSOS={situacaoSOS} />
 
       <main className="mx-auto max-w-6xl px-4 pb-32 pt-20 sm:px-6">
         {view === 'overview' && (
@@ -197,6 +257,14 @@ function Dashboard({ onLogout }) {
             onSeguro={seguroNoAlerta}
             onDesfazerSeguro={desfazerSeguro}
             onVerChamado={() => navegar('claim')}
+            caixaSimulacao={
+              <SimulacaoCaixa
+                simulacao={simulacao}
+                emSimulacao={emSimulacao}
+                onEntrar={entrarSimulacao}
+                onSair={sairSimulacao}
+              />
+            }
           />
         )}
         {view === 'map' && (
@@ -226,9 +294,11 @@ function Dashboard({ onLogout }) {
       />
 
       {mostrarTakeover && (
-        <CriticalAlertTakeover
-          alerta={alertaCritico}
+        <AlertTakeover
+          key={idTela}
+          alerta={alertaTela}
           abrigo={abrigo}
+          simulacao={emSimulacao}
           onRota={fecharTakeover}
           onSeguro={seguroPeloTakeover}
           onFechar={fecharTakeover}
@@ -256,9 +326,11 @@ export function SafeZoneApp() {
   // ainda lendo a sessão salva: não mostra o login por um instante à toa
   if (!pronto) return <div className="min-h-screen bg-bg" aria-busy="true" />
 
-  // a tela é decidida pelo perfil que veio do banco
-  if (usuario?.agente) return <AgentApp onLogout={sairDaConta} />
-  if (usuario) return <Dashboard onLogout={sairDaConta} />
+  // a tela é decidida pelo perfil que veio do banco. Entrar ou sair da simulação
+  // remonta o app (key): alertas e áreas são recarregados do "mundo" certo.
+  const mundo = usuario?.modoSimulacao ? 'simulacao' : 'real'
+  if (usuario?.agente) return <AgentApp key={mundo} onLogout={sairDaConta} />
+  if (usuario) return <Dashboard key={mundo} onLogout={sairDaConta} />
 
   if (telaPublica === 'signup') {
     return (

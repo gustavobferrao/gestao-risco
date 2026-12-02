@@ -3,6 +3,7 @@ package br.com.gestaorisco.api.controller;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static br.com.gestaorisco.api.controller.TokenDeTeste.logado;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -19,8 +20,11 @@ import br.com.gestaorisco.api.dto.response.AbrigoProximoResponse;
 import br.com.gestaorisco.api.model.enums.SituacaoAbrigo;
 import br.com.gestaorisco.api.model.enums.TipoAbrigo;
 import br.com.gestaorisco.api.service.AbrigoService;
+import org.springframework.context.annotation.Import;
+import br.com.gestaorisco.api.config.SecurityConfig;
 
 @WebMvcTest(AbrigoController.class)
+@Import(SecurityConfig.class)
 class AbrigoControllerTest {
 
     @Autowired MockMvcTester mvc;
@@ -111,7 +115,7 @@ class AbrigoControllerTest {
         when(abrigoService.salvarOperacao(eq(2), any(), eq(10))).thenReturn(ABRIGO);
 
         assertThat(mvc.put().uri("/api/abrigos/2/operacao")
-                .header("X-Usuario-Id", "10")
+                .with(logado(10))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"capacidadeTotal\":200,\"vagasDisponiveis\":45,\"telefone\":\"1133330000\"}"))
             .hasStatus(HttpStatus.OK);
@@ -120,7 +124,7 @@ class AbrigoControllerTest {
     @Test
     void salvarOperacao_telefoneInvalido_retorna400() {
         assertThat(mvc.put().uri("/api/abrigos/2/operacao")
-                .header("X-Usuario-Id", "10")
+                .with(logado(10))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"capacidadeTotal\":200,\"vagasDisponiveis\":45,\"telefone\":\"123\"}"))
             .hasStatus(HttpStatus.BAD_REQUEST);

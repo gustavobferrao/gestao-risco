@@ -32,8 +32,9 @@ public class AlertaService {
     private final AreaRiscoRepository areaRiscoRepository;
     private final UsuarioService usuarioService;
 
-    public List<AlertaResponse> listar(StatusAlerta status, Integer areaId) {
-        return alertaRepository.filtrar(status, areaId).stream()
+    /** simulacao: quem está na simulação vê só os alertas dela; quem está fora, só os reais. */
+    public List<AlertaResponse> listar(StatusAlerta status, Integer areaId, boolean simulacao) {
+        return alertaRepository.filtrar(status, areaId, simulacao).stream()
             .map(AlertaResponse::from)
             .toList();
     }
@@ -51,6 +52,13 @@ public class AlertaService {
                 .toList();
             throw new RegraNegocioException("Áreas de risco inexistentes: " + faltando);
         }
+
+        // agente na simulação só alerta áreas da simulação, e fora dela só áreas reais
+        boolean simulacao = agente.isModoSimulacao();
+        if (areas.stream().anyMatch(a -> a.isSimulacao() != simulacao))
+            throw new RegraNegocioException(simulacao
+                ? "No modo simulação, emita alertas só para as áreas da simulação."
+                : "Áreas da simulação só recebem alertas de agentes no modo simulação.");
 
         Alerta alerta = new Alerta();
         alerta.setTipo(req.tipo());

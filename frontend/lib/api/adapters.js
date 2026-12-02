@@ -273,6 +273,8 @@ export function adaptarPedido(p) {
       status === 'concluido' ? horaCurta(p.dataHoraEncerramento) : null,
     ],
     encerrado_em: horaCurta(p.dataHoraEncerramento),
+    // calculado na busca (o pedido do morador é recarregado a cada 20 s)
+    minutosDesdeEncerramento: p.dataHoraEncerramento ? minutosDesde(p.dataHoraEncerramento) : null,
   }
 }
 

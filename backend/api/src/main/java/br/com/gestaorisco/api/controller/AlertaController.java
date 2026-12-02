@@ -8,6 +8,8 @@ import br.com.gestaorisco.api.dto.request.AlterarStatusRequest;
 import br.com.gestaorisco.api.dto.response.AlertaResponse;
 import br.com.gestaorisco.api.model.enums.StatusAlerta;
 import br.com.gestaorisco.api.service.AlertaService;
+import br.com.gestaorisco.api.service.SimulacaoService;
+import br.com.gestaorisco.api.security.UsuarioLogado;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -21,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 
 
 
@@ -31,24 +32,26 @@ import org.springframework.web.bind.annotation.RequestHeader;
 public class AlertaController {
     
     private final AlertaService alertaService;
+    private final SimulacaoService simulacaoService;
 
     @GetMapping
     public List<AlertaResponse> listar(@RequestParam(required = false) StatusAlerta status,
-                                        @RequestParam(required = false) Integer areaId){
-        return alertaService.listar(status, areaId);
+                                        @RequestParam(required = false) Integer areaId,
+                                        @UsuarioLogado(obrigatorio = false) Integer usuarioId){
+        return alertaService.listar(status, areaId, simulacaoService.emSimulacao(usuarioId));
     }
     
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AlertaResponse emitir(@RequestBody @Valid AlertaRequest req,
-                                    @RequestHeader("X-Usuario-Id") Integer usuarioId){
+                                    @UsuarioLogado Integer usuarioId){
         return alertaService.emitir(req, usuarioId);
     }
 
     @PatchMapping("/{id}/status")
     public AlertaResponse alterarStatus(@PathVariable Integer id,
                                         @RequestBody @Valid AlterarStatusRequest req,
-                                        @RequestHeader("X-Usuario-Id") Integer usuarioId
+                                        @UsuarioLogado Integer usuarioId
     ){
         return alertaService.alterarStatus(id, req.status(), usuarioId);
     }

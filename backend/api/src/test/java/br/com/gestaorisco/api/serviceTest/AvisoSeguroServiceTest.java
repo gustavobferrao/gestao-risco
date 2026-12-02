@@ -29,6 +29,7 @@ import br.com.gestaorisco.api.repository.AreaRiscoRepository;
 import br.com.gestaorisco.api.repository.AvisoSeguroRepository;
 import br.com.gestaorisco.api.repository.LocalidadeRepository;
 import br.com.gestaorisco.api.service.AvisoSeguroService;
+import br.com.gestaorisco.api.service.SimulacaoService;
 import br.com.gestaorisco.api.service.UsuarioService;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,6 +40,7 @@ class AvisoSeguroServiceTest {
     @Mock LocalidadeRepository localidadeRepository;
     @Mock AlertaRepository alertaRepository;
     @Mock UsuarioService usuarioService;
+    @Mock SimulacaoService simulacaoService;
 
     @InjectMocks AvisoSeguroService service;
 
@@ -108,16 +110,60 @@ class AvisoSeguroServiceTest {
         verify(avisoSeguroRepository, never()).save(any());
     }
 
+    // aviso de quem está na simulação sai marcado
+    @Test
+    void avisar_emSimulacao_marcaAviso() {
+        Usuario u = usuario(7);
+        when(usuarioService.buscar(7)).thenReturn(u);
+        when(simulacaoService.estaNaSimulacao(u)).thenReturn(true);
+        when(localidadeRepository.findByCodigoIbge("3303906")).thenReturn(Optional.of(petropolis()));
+        ArgumentCaptor<AvisoSeguro> salvo = ArgumentCaptor.forClass(AvisoSeguro.class);
+        saveDevolveArgumento();
+
+        service.avisar(new AvisoSeguroRequest(null, null, "3303906", null), 7);
+
+        verify(avisoSeguroRepository).save(salvo.capture());
+        assertThat(salvo.getValue().isSimulacao()).isTrue();
+    }
+
+    // na simulação, área real informada não existe para ele
+    @Test
+    void avisar_emSimulacao_areaReal_lancaNaoEncontrado() {
+        Usuario u = usuario(7);
+        AreaRisco area = new AreaRisco();
+        area.setId(9);
+        when(usuarioService.buscar(7)).thenReturn(u);
+        when(simulacaoService.estaNaSimulacao(u)).thenReturn(true);
+        when(areaRiscoRepository.findById(9)).thenReturn(Optional.of(area));
+
+        assertThatThrownBy(() -> service.avisar(new AvisoSeguroRequest(null, 9, null, null), 7))
+            .isInstanceOf(RecursoNaoEncontradoException.class);
+        verify(avisoSeguroRepository, never()).save(any());
+    }
+
+    // agente na simulação vê só os avisos dela
+    @Test
+    void daCidade_agenteEmSimulacao_filtraAvisosDaSimulacao() {
+        Usuario agente = usuario(1);
+        when(usuarioService.exigirAgente(1)).thenReturn(agente);
+        when(simulacaoService.estaNaSimulacao(agente)).thenReturn(true);
+        when(avisoSeguroRepository.daCidade(eq("3550308"), any(), eq(true))).thenReturn(List.of());
+
+        service.daCidade("3550308", null, 1);
+
+        verify(avisoSeguroRepository).daCidade(eq("3550308"), any(), eq(true));
+    }
+
     // "meu" busca só avisos das últimas 24 h
     @Test
     void meu_buscaUltimas24h() {
-        when(avisoSeguroRepository.findFirstByUsuarioIdAndDataHoraAfterOrderByDataHoraDesc(eq(7), any()))
+        when(avisoSeguroRepository.findFirstByUsuarioIdAndSimulacaoAndDataHoraAfterOrderByDataHoraDesc(eq(7), eq(false), any()))
             .thenReturn(Optional.empty());
 
         assertThat(service.meu(7)).isEmpty();
 
         ArgumentCaptor<LocalDateTime> desde = ArgumentCaptor.forClass(LocalDateTime.class);
-        verify(avisoSeguroRepository).findFirstByUsuarioIdAndDataHoraAfterOrderByDataHoraDesc(eq(7), desde.capture());
+        verify(avisoSeguroRepository).findFirstByUsuarioIdAndSimulacaoAndDataHoraAfterOrderByDataHoraDesc(eq(7), eq(false), desde.capture());
         assertThat(desde.getValue()).isBetween(LocalDateTime.now().minusHours(24).minusMinutes(1),
             LocalDateTime.now().minusHours(24).plusMinutes(1));
     }
@@ -140,12 +186,12 @@ class AvisoSeguroServiceTest {
     // agente: janela de horas limitada a 7 dias
     @Test
     void daCidade_limitaJanela() {
-        when(avisoSeguroRepository.daCidade(eq("3303906"), any())).thenReturn(List.of());
+        when(avisoSeguroRepository.daCidade(eq("3303906"), any(), eq(false))).thenReturn(List.of());
 
         service.daCidade("3303906", 10_000, 1);
 
         ArgumentCaptor<LocalDateTime> desde = ArgumentCaptor.forClass(LocalDateTime.class);
-        verify(avisoSeguroRepository).daCidade(eq("3303906"), desde.capture());
+        verify(avisoSeguroRepository).daCidade(eq("3303906"), desde.capture(), eq(false));
         assertThat(desde.getValue()).isAfter(LocalDateTime.now().minusDays(7).minusMinutes(1));
     }
 
@@ -155,7 +201,7 @@ class AvisoSeguroServiceTest {
         AvisoSeguro novo = new AvisoSeguro(); novo.setId(2); novo.setUsuario(usuario(7));
         AvisoSeguro velho = new AvisoSeguro(); velho.setId(1); velho.setUsuario(usuario(7));
         AvisoSeguro outro = new AvisoSeguro(); outro.setId(3); outro.setUsuario(usuario(8));
-        when(avisoSeguroRepository.daCidade(eq("3303906"), any())).thenReturn(List.of(novo, outro, velho));
+        when(avisoSeguroRepository.daCidade(eq("3303906"), any(), eq(false))).thenReturn(List.of(novo, outro, velho));
 
         assertThat(service.daCidade("3303906", null, 1)).extracting(AvisoSeguroResponse::id).containsExactly(2, 3);
     }

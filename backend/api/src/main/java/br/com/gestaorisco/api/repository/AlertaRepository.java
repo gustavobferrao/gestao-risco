@@ -14,7 +14,9 @@ import jakarta.persistence.LockModeType;
 
 public interface AlertaRepository extends JpaRepository<Alerta, Integer>{
 
-    // Filtra alertas por status e/ou área de risco (parâmetros nulos são ignorados), mais recentes primeiro.
+    // Filtra alertas por status, área de risco e simulação (parâmetros nulos são ignorados), mais recentes primeiro.
+    // simulacao: true = só alertas das áreas da simulação; false = só os reais.
+    // Um alerta nunca mistura os dois tipos de área (regra do AlertaService.emitir).
     // Já traz orgao e areasRisco (fetch) para evitar N+1 no AlertaResponse.from.
     // O filtro por área fica no EXISTS, e não no join do fetch: assim a coleção areasRisco
     // vem completa, e não só com a área filtrada.
@@ -26,9 +28,17 @@ public interface AlertaRepository extends JpaRepository<Alerta, Integer>{
                 and (:areaId is null or exists (
                     select 1 from Alerta a2 join a2.areasRisco ar2
                     where a2.id = a.id and ar2.id = :areaId))
+                and (:simulacao is null or exists (
+                    select 1 from Alerta a3 join a3.areasRisco ar3
+                    where a3.id = a.id and ar3.simulacao = :simulacao))
             order by a.dataEmissao desc
             """)
-    List<Alerta> filtrar(StatusAlerta status, Integer areaId);
+    List<Alerta> filtrar(StatusAlerta status, Integer areaId, Boolean simulacao);
+
+    // Sem filtro de simulação (ex.: alertas de uma área específica).
+    default List<Alerta> filtrar(StatusAlerta status, Integer areaId) {
+        return filtrar(status, areaId, null);
+    }
 
     // Busca com SELECT ... FOR UPDATE: transações concorrentes sobre o mesmo alerta
     // esperam o commit da primeira e então leem o status já atualizado.

@@ -3,6 +3,7 @@ package br.com.gestaorisco.api.controller;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static br.com.gestaorisco.api.controller.TokenDeTeste.logado;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -25,12 +26,17 @@ import br.com.gestaorisco.api.exception.RecursoNaoEncontradoException;
 import br.com.gestaorisco.api.model.enums.NivelRisco;
 import br.com.gestaorisco.api.model.enums.Zona;
 import br.com.gestaorisco.api.service.AreaRiscoService;
+import br.com.gestaorisco.api.service.SimulacaoService;
+import org.springframework.context.annotation.Import;
+import br.com.gestaorisco.api.config.SecurityConfig;
 
 @WebMvcTest(AreaRiscoController.class)
+@Import(SecurityConfig.class)
 class AreaRiscoControllerTest {
 
     @Autowired MockMvcTester mvc;
     @MockitoBean AreaRiscoService areaRiscoService;
+    @MockitoBean SimulacaoService simulacaoService;
 
     private static final AreaRiscoResumoResponse RESUMO = new AreaRiscoResumoResponse(
             1, "Morro do Socó", 1, "São Paulo", Zona.URBANA, NivelRisco.ALTO,
@@ -39,7 +45,7 @@ class AreaRiscoControllerTest {
     // 1) caminho feliz da listagem, sem filtros
     @Test
     void listar_semFiltros_retorna200() {
-        when(areaRiscoService.listar(null, null, null)).thenReturn(List.of(RESUMO));
+        when(areaRiscoService.listar(null, null, null, false)).thenReturn(List.of(RESUMO));
 
         assertThat(mvc.get().uri("/api/areas-risco"))
             .hasStatus(HttpStatus.OK)
@@ -49,12 +55,24 @@ class AreaRiscoControllerTest {
     // 2) filtros chegam como enum e são repassados ao service como String
     @Test
     void listar_comFiltros_repassaParaService() {
-        when(areaRiscoService.listar(1, NivelRisco.ALTO, Zona.URBANA)).thenReturn(List.of(RESUMO));
+        when(areaRiscoService.listar(1, NivelRisco.ALTO, Zona.URBANA, false)).thenReturn(List.of(RESUMO));
 
         assertThat(mvc.get().uri("/api/areas-risco?localidadeId=1&nivel=ALTO&zona=URBANA"))
             .hasStatus(HttpStatus.OK);
 
-        verify(areaRiscoService).listar(1, NivelRisco.ALTO, Zona.URBANA);
+        verify(areaRiscoService).listar(1, NivelRisco.ALTO, Zona.URBANA, false);
+    }
+
+    // com token de quem está na simulação, só as áreas da simulação
+    @Test
+    void listar_emSimulacao_repassaFiltroDaSimulacao() {
+        when(simulacaoService.emSimulacao(7)).thenReturn(true);
+        when(areaRiscoService.listar(null, null, null, true)).thenReturn(List.of());
+
+        assertThat(mvc.get().uri("/api/areas-risco").with(logado(7)))
+            .hasStatus(HttpStatus.OK);
+
+        verify(areaRiscoService).listar(null, null, null, true);
     }
 
     // 3) enum inexistente: 400 e o service nem é chamado
@@ -119,7 +137,7 @@ class AreaRiscoControllerTest {
         when(areaRiscoService.registrarOcorrencia(eq(5), any(), eq(1))).thenReturn(item);
 
         var resposta = assertThat(mvc.post().uri("/api/areas-risco/5/ocorrencias")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(OCORRENCIA_VALIDA))
             .hasStatus(HttpStatus.CREATED)
@@ -132,7 +150,7 @@ class AreaRiscoControllerTest {
     @Test
     void registrarOcorrencia_semEvento_retorna400() {
         assertThat(mvc.post().uri("/api/areas-risco/5/ocorrencias")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"dataOcorrencia":"2026-01-15T08:30:00"}
@@ -147,7 +165,7 @@ class AreaRiscoControllerTest {
     @Test
     void registrarOcorrencia_dataFutura_retorna400() {
         assertThat(mvc.post().uri("/api/areas-risco/5/ocorrencias")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"eventoId":2,"dataOcorrencia":"2999-01-01T00:00:00"}
@@ -166,7 +184,7 @@ class AreaRiscoControllerTest {
             .thenThrow(new AcessoNegadoException("Operação permitida apenas para agentes."));
 
         assertThat(mvc.post().uri("/api/areas-risco/5/ocorrencias")
-                .header("X-Usuario-Id", 7)
+                .with(logado(7))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(OCORRENCIA_VALIDA))
             .hasStatus(HttpStatus.FORBIDDEN);
@@ -179,7 +197,7 @@ class AreaRiscoControllerTest {
             .thenThrow(new RecursoNaoEncontradoException("Área de risco 99 não encontrada"));
 
         assertThat(mvc.post().uri("/api/areas-risco/99/ocorrencias")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(OCORRENCIA_VALIDA))
             .hasStatus(HttpStatus.NOT_FOUND);

@@ -3,6 +3,7 @@ package br.com.gestaorisco.api.controller;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static br.com.gestaorisco.api.controller.TokenDeTeste.logado;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -22,8 +23,11 @@ import br.com.gestaorisco.api.exception.RecursoNaoEncontradoException;
 import br.com.gestaorisco.api.exception.RegraNegocioException;
 import br.com.gestaorisco.api.model.enums.StatusPedido;
 import br.com.gestaorisco.api.service.PedidoAjudaService;
+import org.springframework.context.annotation.Import;
+import br.com.gestaorisco.api.config.SecurityConfig;
 
 @WebMvcTest(PedidoAjudaController.class)
+@Import(SecurityConfig.class)
 class PedidoAjudaControllerTest {
 
     @Autowired MockMvcTester mvc;
@@ -47,7 +51,7 @@ class PedidoAjudaControllerTest {
         when(pedidoAjudaService.abrir(any(), eq(7))).thenReturn(PEDIDO);
 
         var resposta = assertThat(mvc.post().uri("/api/pedidos-ajuda")
-                .header("X-Usuario-Id", 7)
+                .with(logado(7))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(BODY_VALIDO))
             .hasStatus(HttpStatus.CREATED)
@@ -61,7 +65,7 @@ class PedidoAjudaControllerTest {
     @Test
     void abrir_semDescricao_retorna400() {
         assertThat(mvc.post().uri("/api/pedidos-ajuda")
-                .header("X-Usuario-Id", 7)
+                .with(logado(7))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"latitude":-23.7045,"longitude":-46.7832}
@@ -76,7 +80,7 @@ class PedidoAjudaControllerTest {
     @Test
     void abrir_latitudeSemLongitude_retorna400() {
         assertThat(mvc.post().uri("/api/pedidos-ajuda")
-                .header("X-Usuario-Id", 7)
+                .with(logado(7))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"descricao":"Preciso de ajuda","latitude":-23.7045}
@@ -95,7 +99,7 @@ class PedidoAjudaControllerTest {
             .thenThrow(new RecursoNaoEncontradoException("Área risco 99 não encontrada."));
 
         assertThat(mvc.post().uri("/api/pedidos-ajuda")
-                .header("X-Usuario-Id", 7)
+                .with(logado(7))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"descricao":"Preciso de ajuda","areaRiscoId":99}
@@ -109,7 +113,7 @@ class PedidoAjudaControllerTest {
         when(pedidoAjudaService.meus(7)).thenReturn(List.of(PEDIDO));
 
         var resposta = assertThat(mvc.get().uri("/api/pedidos-ajuda/meus")
-                .header("X-Usuario-Id", 7))
+                .with(logado(7)))
             .hasStatus(HttpStatus.OK)
             .bodyJson();
         resposta.extractingPath("$.length()").isEqualTo(1);
@@ -122,7 +126,7 @@ class PedidoAjudaControllerTest {
         when(pedidoAjudaService.meus(8)).thenReturn(List.of());
 
         assertThat(mvc.get().uri("/api/pedidos-ajuda/meus")
-                .header("X-Usuario-Id", 8))
+                .with(logado(8)))
             .hasStatus(HttpStatus.OK)
             .bodyJson().extractingPath("$").asArray().isEmpty();
     }
@@ -134,7 +138,7 @@ class PedidoAjudaControllerTest {
             .thenThrow(new RecursoNaoEncontradoException("Usuário 99 não encontrado."));
 
         assertThat(mvc.get().uri("/api/pedidos-ajuda/meus")
-                .header("X-Usuario-Id", 99))
+                .with(logado(99)))
             .hasStatus(HttpStatus.NOT_FOUND);
     }
 
@@ -142,7 +146,7 @@ class PedidoAjudaControllerTest {
     @Test
     void rotaInexistente_retorna404() {
         assertThat(mvc.get().uri("/api/pedidos-ajuda/rota-que-nao-existe/123")
-                .header("X-Usuario-Id", 7))
+                .with(logado(7)))
             .hasStatus(HttpStatus.NOT_FOUND);
     }
 
@@ -150,7 +154,7 @@ class PedidoAjudaControllerTest {
     @Test
     void metodoErrado_retorna405() {
         assertThat(mvc.delete().uri("/api/pedidos-ajuda/meus")
-                .header("X-Usuario-Id", 7))
+                .with(logado(7)))
             .hasStatus(HttpStatus.METHOD_NOT_ALLOWED)
             .hasHeader("Allow", "GET")
             .bodyJson().extractingPath("$.detail").isEqualTo("Método DELETE não suportado para esta rota.");
@@ -160,7 +164,7 @@ class PedidoAjudaControllerTest {
     @Test
     void contentTypeErrado_retorna415() {
         assertThat(mvc.post().uri("/api/pedidos-ajuda")
-                .header("X-Usuario-Id", 7)
+                .with(logado(7))
                 .contentType(MediaType.TEXT_PLAIN)
                 .content("Preciso de ajuda"))
             .hasStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
@@ -168,12 +172,14 @@ class PedidoAjudaControllerTest {
         verifyNoInteractions(pedidoAjudaService);
     }
 
-    // 6b) sem o header X-Usuario-Id: 400 informando o header, service nem é chamado
+    // 6b) sem token: 401, mesmo mandando o antigo X-Usuario-Id (que qualquer um forjaria)
     @Test
-    void meus_semHeaderUsuario_retorna400() {
+    void meus_semToken_retorna401_mesmoComXUsuarioId() {
         assertThat(mvc.get().uri("/api/pedidos-ajuda/meus"))
-            .hasStatus(HttpStatus.BAD_REQUEST)
-            .bodyJson().extractingPath("$.detail").isEqualTo("Cabeçalho obrigatório ausente: X-Usuario-Id");
+            .hasStatus(HttpStatus.UNAUTHORIZED)
+            .bodyJson().extractingPath("$.detail").isEqualTo(TokenDeTeste.SESSAO_INVALIDA);
+        assertThat(mvc.get().uri("/api/pedidos-ajuda/meus").header("X-Usuario-Id", 7))
+            .hasStatus(HttpStatus.UNAUTHORIZED);
 
         verifyNoInteractions(pedidoAjudaService);
     }
@@ -186,7 +192,7 @@ class PedidoAjudaControllerTest {
         when(pedidoAjudaService.fila(null, null, null, 1)).thenReturn(List.of(PEDIDO));
 
         assertThat(mvc.get().uri("/api/pedidos-ajuda")
-                .header("X-Usuario-Id", 1))
+                .with(logado(1)))
             .hasStatus(HttpStatus.OK)
             .bodyJson().extractingPath("$[0].id").isEqualTo(15);
 
@@ -199,7 +205,7 @@ class PedidoAjudaControllerTest {
         when(pedidoAjudaService.fila(StatusPedido.EM_ATENDIMENTO, null, null, 1)).thenReturn(List.of());
 
         assertThat(mvc.get().uri("/api/pedidos-ajuda?status=EM_ATENDIMENTO")
-                .header("X-Usuario-Id", 1))
+                .with(logado(1)))
             .hasStatus(HttpStatus.OK);
 
         verify(pedidoAjudaService).fila(StatusPedido.EM_ATENDIMENTO, null, null, 1);
@@ -211,7 +217,7 @@ class PedidoAjudaControllerTest {
         when(pedidoAjudaService.fila(null, "3303906", 9, 1)).thenReturn(List.of(PEDIDO));
 
         assertThat(mvc.get().uri("/api/pedidos-ajuda?ibge=3303906&areaRiscoId=9")
-                .header("X-Usuario-Id", 1))
+                .with(logado(1)))
             .hasStatus(HttpStatus.OK)
             .bodyJson().extractingPath("$[0].cidade").isEqualTo("São Paulo");
 
@@ -222,7 +228,7 @@ class PedidoAjudaControllerTest {
     @Test
     void fila_statusInvalido_retorna400() {
         assertThat(mvc.get().uri("/api/pedidos-ajuda?status=XYZ")
-                .header("X-Usuario-Id", 1))
+                .with(logado(1)))
             .hasStatus(HttpStatus.BAD_REQUEST);
 
         verifyNoInteractions(pedidoAjudaService);
@@ -235,7 +241,7 @@ class PedidoAjudaControllerTest {
             .thenThrow(new AcessoNegadoException("Operação permitida apenas para agentes."));
 
         assertThat(mvc.get().uri("/api/pedidos-ajuda")
-                .header("X-Usuario-Id", 7))
+                .with(logado(7)))
             .hasStatus(HttpStatus.FORBIDDEN);
     }
 
@@ -251,7 +257,7 @@ class PedidoAjudaControllerTest {
         when(pedidoAjudaService.alterarStatus(15, StatusPedido.EM_ATENDIMENTO, 1)).thenReturn(emAtendimento);
 
         assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/status")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"status":"EM_ATENDIMENTO"}
@@ -264,7 +270,7 @@ class PedidoAjudaControllerTest {
     @Test
     void alterarStatus_semStatus_retorna400() {
         assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/status")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))
             .hasStatus(HttpStatus.BAD_REQUEST)
@@ -280,7 +286,7 @@ class PedidoAjudaControllerTest {
             .thenThrow(new RecursoNaoEncontradoException("Pedido 99 não encontrado."));
 
         assertThat(mvc.patch().uri("/api/pedidos-ajuda/99/status")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"status":"CONCLUIDO"}
@@ -295,7 +301,7 @@ class PedidoAjudaControllerTest {
             .thenThrow(new RegraNegocioException("Transição inválida: ABERTO -> CONCLUIDO"));
 
         assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/status")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"status":"CONCLUIDO"}
@@ -311,7 +317,7 @@ class PedidoAjudaControllerTest {
             .thenThrow(new AcessoNegadoException("Operação permitida apenas para agentes."));
 
         assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/status")
-                .header("X-Usuario-Id", 7)
+                .with(logado(7))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"status":"CANCELADO"}
@@ -330,7 +336,7 @@ class PedidoAjudaControllerTest {
                 "11987654321", "3550308", "São Paulo", null, LocalDateTime.of(2026, 11, 23, 14, 10));
         when(pedidoAjudaService.cancelar(15, 7)).thenReturn(cancelado);
 
-        assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/cancelar").header("X-Usuario-Id", 7))
+        assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/cancelar").with(logado(7)))
             .hasStatus(HttpStatus.OK)
             .bodyJson().extractingPath("$.status").isEqualTo("CANCELADO");
     }
@@ -341,7 +347,7 @@ class PedidoAjudaControllerTest {
         when(pedidoAjudaService.cancelar(15, 8))
             .thenThrow(new AcessoNegadoException("Só quem abriu o pedido pode cancelá-lo."));
 
-        assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/cancelar").header("X-Usuario-Id", 8))
+        assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/cancelar").with(logado(8)))
             .hasStatus(HttpStatus.FORBIDDEN);
     }
 }

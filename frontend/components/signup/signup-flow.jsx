@@ -111,7 +111,7 @@ export function SignupFlow({ onVoltarLogin }) {
   const [enviando, setEnviando] = useState(false)
   const [errosServidor, setErrosServidor] = useState({})
   const [erroGeral, setErroGeral] = useState('')
-  const [criado, setCriado] = useState(null) // UsuarioResponse da API
+  const [criado, setCriado] = useState(null) // { token, usuario } da API
   const topo = useRef(null)
 
   const erros = { ...validar(passo, dados), ...errosServidor }
@@ -188,7 +188,7 @@ export function SignupFlow({ onVoltarLogin }) {
       <div className="mx-auto flex max-w-xl flex-col items-center gap-4 rounded-2xl border-2 border-safe bg-safe-soft p-8 text-center text-ink">
         <ShieldCheck className="size-14 text-safe-ink" aria-hidden="true" />
         <h1 className="text-3xl font-extrabold">Conta criada</h1>
-        <p className="text-lg">{`Tudo pronto, ${criado.nome.split(' ')[0]}. Você receberá alertas da sua região.`}</p>
+        <p className="text-lg">{`Tudo pronto, ${criado.usuario.nome.split(' ')[0]}. Você receberá alertas da sua região.`}</p>
         <button
           type="button"
           onClick={() => iniciarSessao(criado)}

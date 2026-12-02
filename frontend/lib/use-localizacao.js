@@ -23,16 +23,19 @@ const ponto = (lat, lng) => (lat == null || lng == null ? null : { lat: Number(l
 /**
  * Cidade de referência do usuário. O SafeZone não usa a localização do aparelho:
  * as distâncias partem do centro (sede) da cidade, nesta ordem:
+ *   0. na simulação do simpósio, o local da simulação ('simulacao'); o endereço real não muda
  *   1. cidade do endereço cadastrado ('cidade-endereco')
  *   2. cidade escolhida na tela ('cidade-escolhida')
  *   3. nada: a tela pede para escolher a cidade ('sem-local')
  * Enquanto o endereço ainda está carregando, origem = 'pendente'.
  *
- * @param {{ endereco?: object|null }} opcoes  EnderecoUsuarioResponse; undefined = ainda carregando
- * @returns {{ coords, origem, cidade, escolherCidade }}
- *   coords = centro da cidade; cidade = { nome, uf, codigoIbge } quando conhecida
+ * @param {{ endereco?: object|null, simulacao?: object|null }} opcoes
+ *   endereco: EnderecoUsuarioResponse (undefined = ainda carregando)
+ *   simulacao: SimulacaoResponse quando o usuário está na simulação; senão null
+ * @returns {{ coords, origem, cidade, local?, escolherCidade }}
+ *   coords = centro da cidade (ou o local da simulação); cidade = { nome, uf, codigoIbge } quando conhecida
  */
-export function useLocalizacao({ endereco } = {}) {
+export function useLocalizacao({ endereco, simulacao = null } = {}) {
   const [cidadeEscolhida, setCidadeEscolhida] = useState(null)
 
   // localStorage só existe no navegador: lê depois de montar
@@ -58,6 +61,16 @@ export function useLocalizacao({ endereco } = {}) {
   }, [])
 
   return useMemo(() => {
+    if (simulacao) {
+      return {
+        coords: ponto(simulacao.latitude, simulacao.longitude),
+        origem: 'simulacao',
+        cidade: { nome: simulacao.cidade, uf: simulacao.uf, codigoIbge: simulacao.codigoIbge },
+        local: simulacao.local,
+        escolherCidade,
+      }
+    }
+
     if (endereco === undefined) return { coords: null, origem: 'pendente', cidade: null, escolherCidade }
 
     if (endereco) {
@@ -79,5 +92,5 @@ export function useLocalizacao({ endereco } = {}) {
     }
 
     return { coords: null, origem: 'sem-local', cidade: null, escolherCidade }
-  }, [endereco, cidadeEscolhida, escolherCidade])
+  }, [endereco, simulacao, cidadeEscolhida, escolherCidade])
 }

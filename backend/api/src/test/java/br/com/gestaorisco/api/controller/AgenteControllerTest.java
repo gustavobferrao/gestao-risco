@@ -3,6 +3,7 @@ package br.com.gestaorisco.api.controller;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static br.com.gestaorisco.api.controller.TokenDeTeste.logado;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,8 +18,11 @@ import br.com.gestaorisco.api.exception.AcessoNegadoException;
 import br.com.gestaorisco.api.exception.RegraNegocioException;
 import br.com.gestaorisco.api.model.enums.Perfil;
 import br.com.gestaorisco.api.service.AuthService;
+import org.springframework.context.annotation.Import;
+import br.com.gestaorisco.api.config.SecurityConfig;
 
 @WebMvcTest(AgenteController.class)
+@Import(SecurityConfig.class)
 class AgenteControllerTest {
 
     @Autowired MockMvcTester mvc;
@@ -30,7 +34,7 @@ class AgenteControllerTest {
             """;
 
     private static final UsuarioResponse AGENTE = new UsuarioResponse(
-            20, "Paulo Agente", "paulo@defesacivil.sp.gov.br", "11987654321", Perfil.AGENTE, 1, "Defesa Civil", "3550308");
+            20, "Paulo Agente", "paulo@defesacivil.sp.gov.br", "11987654321", Perfil.AGENTE, 1, "Defesa Civil", "3550308", false);
 
     // 1) agente cadastra agente: 201, perfil AGENTE e órgão de quem cadastrou
     @Test
@@ -38,7 +42,7 @@ class AgenteControllerTest {
         when(authService.cadastrarAgente(any(), eq(1))).thenReturn(AGENTE);
 
         var resposta = assertThat(mvc.post().uri("/api/agentes")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(CADASTRO_VALIDO))
             .hasStatus(HttpStatus.CREATED)
@@ -54,21 +58,21 @@ class AgenteControllerTest {
             .thenThrow(new AcessoNegadoException("Operação permitida apenas para agentes."));
 
         assertThat(mvc.post().uri("/api/agentes")
-                .header("X-Usuario-Id", 7)
+                .with(logado(7))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(CADASTRO_VALIDO))
             .hasStatus(HttpStatus.FORBIDDEN)
             .bodyJson().extractingPath("$.detail").isEqualTo("Operação permitida apenas para agentes.");
     }
 
-    // 3) sem o cabeçalho de usuário: 400, service nem é chamado
+    // 3) sem token: 401, service nem é chamado
     @Test
-    void cadastrar_semUsuario_retorna400() {
+    void cadastrar_semToken_retorna401() {
         assertThat(mvc.post().uri("/api/agentes")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(CADASTRO_VALIDO))
-            .hasStatus(HttpStatus.BAD_REQUEST)
-            .bodyJson().extractingPath("$.detail").isEqualTo("Cabeçalho obrigatório ausente: X-Usuario-Id");
+            .hasStatus(HttpStatus.UNAUTHORIZED)
+            .bodyJson().extractingPath("$.detail").isEqualTo(TokenDeTeste.SESSAO_INVALIDA);
 
         verifyNoInteractions(authService);
     }
@@ -77,7 +81,7 @@ class AgenteControllerTest {
     @Test
     void cadastrar_cpfInvalido_retorna400() {
         assertThat(mvc.post().uri("/api/agentes")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(CADASTRO_VALIDO.replace("52998224725", "12345678900")))
             .hasStatus(HttpStatus.BAD_REQUEST)
@@ -92,7 +96,7 @@ class AgenteControllerTest {
         when(authService.cadastrarAgente(any(), eq(1))).thenThrow(new RegraNegocioException("E-mail já cadastrado"));
 
         assertThat(mvc.post().uri("/api/agentes")
-                .header("X-Usuario-Id", 1)
+                .with(logado(1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(CADASTRO_VALIDO))
             .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)

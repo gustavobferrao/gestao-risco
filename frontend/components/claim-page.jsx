@@ -4,9 +4,11 @@ import { useState } from 'react'
 import { Check, CircleCheck, Clock, LifeBuoy, Siren, CircleX } from 'lucide-react'
 import { Carregando, ErroApi } from '@/components/api-state'
 import { cn } from '@/lib/utils'
+import { usePrefs } from '@/lib/prefs-context'
 import { etapasChamado } from '@/lib/mock-data'
 
 function Etapa({ etapa, indice, atual, horario, ultima }) {
+  const { t } = usePrefs()
   const concluida = indice < atual || (indice === atual && indice === etapasChamado.length - 1)
   const emCurso = indice === atual && !concluida
 
@@ -39,7 +41,7 @@ function Etapa({ etapa, indice, atual, horario, ultima }) {
       </span>
       <div className="min-w-0 flex-1 pt-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="text-lg font-extrabold">{etapa.titulo}</p>
+          <p className="text-lg font-extrabold">{t(`claim.step.${etapa.id}`)}</p>
           <span
             className={cn(
               'rounded-md px-2 py-0.5 text-xs font-extrabold tracking-wider',
@@ -48,28 +50,31 @@ function Etapa({ etapa, indice, atual, horario, ultima }) {
               !concluida && !emCurso && 'bg-bg text-ink2',
             )}
           >
-            {concluida ? 'CONCLUÍDO' : emCurso ? 'AGORA' : 'PENDENTE'}
+            {concluida ? t('claim.badgeDone') : emCurso ? t('claim.badgeNow') : t('claim.badgePending')}
           </span>
         </div>
-        <p className="text-base text-ink2">{etapa.descricao}</p>
-        <p className="mt-0.5 text-sm font-semibold text-ink2">{horario ? `às ${horario}` : 'Previsão em breve'}</p>
+        <p className="text-base text-ink2">{t(`claim.step.${etapa.id}.desc`)}</p>
+        <p className="mt-0.5 text-sm font-semibold text-ink2">
+          {horario ? t('claim.at', { time: horario }) : t('claim.soon')}
+        </p>
       </div>
     </li>
   )
 }
 
 function SemChamado({ onAbrirSOS }) {
+  const { t } = usePrefs()
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center gap-4 rounded-2xl border-2 border-line bg-surface p-8 text-center text-ink">
       <LifeBuoy className="size-14 text-info" aria-hidden="true" />
-      <h1 className="text-2xl font-extrabold">Nenhum chamado em andamento</h1>
-      <p className="text-base text-ink2">Se você precisa de ajuda agora, use o botão SOS.</p>
-      <BotaoPedirAjuda onClick={onAbrirSOS} />
+      <h1 className="text-2xl font-extrabold">{t('claim.noneTitle')}</h1>
+      <p className="text-base text-ink2">{t('claim.noneDesc')}</p>
+      <BotaoPedirAjuda onClick={onAbrirSOS}>{t('claim.askHelp')}</BotaoPedirAjuda>
     </div>
   )
 }
 
-function BotaoPedirAjuda({ onClick, children = 'Pedir ajuda' }) {
+function BotaoPedirAjuda({ onClick, children }) {
   return (
     <button
       type="button"
@@ -82,8 +87,9 @@ function BotaoPedirAjuda({ onClick, children = 'Pedir ajuda' }) {
   )
 }
 
-/** Situação final de um chamado encerrado (concluído ou cancelado). */
+/** Situação final de um pedido encerrado (concluído ou cancelado). */
 function Encerrado({ chamado, onAbrirSOS }) {
+  const { t } = usePrefs()
   const cancelado = chamado.status === 'cancelado'
   return (
     <div
@@ -95,28 +101,29 @@ function Encerrado({ chamado, onAbrirSOS }) {
     >
       <p className="flex items-center gap-2 text-lg font-extrabold">
         {cancelado ? <CircleX className="size-6" aria-hidden="true" /> : <CircleCheck className="size-6" aria-hidden="true" />}
-        {cancelado ? `Chamado cancelado às ${chamado.encerrado_em}` : `Atendimento concluído às ${chamado.encerrado_em}`}
+        {t(cancelado ? 'claim.cancelledAt' : 'claim.completedAt', { time: chamado.encerrado_em })}
       </p>
-      <p className="text-base">Precisa de ajuda de novo? Abra um novo pedido pelo botão SOS.</p>
-      <BotaoPedirAjuda onClick={onAbrirSOS}>Pedir ajuda de novo</BotaoPedirAjuda>
+      <p className="text-base">{t('claim.needAgain')}</p>
+      <BotaoPedirAjuda onClick={onAbrirSOS}>{t('claim.askHelpAgain')}</BotaoPedirAjuda>
     </div>
   )
 }
 
 export function ClaimPage({ chamado, carregando = false, erro = null, onTentarNovamente, onCancelar, onAbrirSOS }) {
+  const { t } = usePrefs()
   const [confirmando, setConfirmando] = useState(false)
   const [cancelando, setCancelando] = useState(false)
   const [erroCancelar, setErroCancelar] = useState(null)
 
-  if (carregando) return <Carregando texto="Buscando o seu chamado…" />
+  if (carregando) return <Carregando texto={t('claim.loading')} />
   if (!chamado && erro) return <ErroApi erro={erro} onTentarNovamente={onTentarNovamente} />
   if (!chamado) return <SemChamado onAbrirSOS={onAbrirSOS} />
 
   const dados = [
-    ['Protocolo', chamado.protocolo],
-    ['Descrição', chamado.descricao],
-    ['Localização', chamado.localizacao],
-    ['Aberto às', chamado.aberto_em],
+    [t('claim.protocol'), chamado.protocolo],
+    [t('claim.description'), chamado.descricao],
+    [t('claim.location'), chamado.localizacao],
+    [t('claim.openedAt'), chamado.aberto_em],
   ]
 
   async function cancelar() {
@@ -126,7 +133,7 @@ export function ClaimPage({ chamado, carregando = false, erro = null, onTentarNo
       await onCancelar(chamado.id)
       setConfirmando(false)
     } catch (e) {
-      setErroCancelar(e?.message ?? 'Não foi possível cancelar. Tente de novo.')
+      setErroCancelar(e?.message ?? t('claim.cancelError'))
     } finally {
       setCancelando(false)
     }
@@ -135,10 +142,8 @@ export function ClaimPage({ chamado, carregando = false, erro = null, onTentarNo
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-5">
       <div>
-        <h1 className="text-3xl font-extrabold">Meu chamado</h1>
-        <p className="text-base text-ink2">
-          Acompanhe o atendimento da Defesa Civil. A tela se atualiza sozinha.
-        </p>
+        <h1 className="text-3xl font-extrabold">{t('claim.title')}</h1>
+        <p className="text-base text-ink2">{t('claim.subtitle')}</p>
       </div>
 
       {!chamado.ativo && <Encerrado chamado={chamado} onAbrirSOS={onAbrirSOS} />}
@@ -146,7 +151,7 @@ export function ClaimPage({ chamado, carregando = false, erro = null, onTentarNo
       {chamado.status !== 'cancelado' && (
         <section aria-labelledby="titulo-andamento" className="rounded-2xl border-2 border-line bg-surface p-4 text-ink sm:p-6">
           <h2 id="titulo-andamento" className="mb-5 text-xl font-extrabold">
-            Andamento
+            {t('claim.progress')}
           </h2>
           <ol>
             {etapasChamado.map((etapa, i) => (
@@ -165,7 +170,7 @@ export function ClaimPage({ chamado, carregando = false, erro = null, onTentarNo
 
       <section aria-labelledby="titulo-dados" className="rounded-2xl border-2 border-line bg-surface p-4 text-ink sm:p-6">
         <h2 id="titulo-dados" className="mb-3 text-xl font-extrabold">
-          Dados do chamado
+          {t('claim.details')}
         </h2>
         <dl className="flex flex-col gap-3">
           {dados.map(([rotulo, valor]) => (
@@ -185,15 +190,19 @@ export function ClaimPage({ chamado, carregando = false, erro = null, onTentarNo
 
       {chamado.ativo &&
         (confirmando ? (
-          <div role="alertdialog" aria-label="Confirmar cancelamento" className="flex flex-col gap-3 rounded-2xl border-2 border-mid bg-mid-soft p-4 text-mid-ink">
-            <p className="text-base font-bold">Cancelar este chamado? A equipe deixará de ser acionada.</p>
+          <div
+            role="alertdialog"
+            aria-label={t('claim.confirmCancelLabel')}
+            className="flex flex-col gap-3 rounded-2xl border-2 border-mid bg-mid-soft p-4 text-mid-ink"
+          >
+            <p className="text-base font-bold">{t('claim.confirmCancel')}</p>
             <div className="flex flex-col gap-2 sm:flex-row">
               <button
                 type="button"
                 onClick={() => setConfirmando(false)}
                 className="min-h-12 flex-1 rounded-xl bg-brand px-4 text-base font-bold text-brand-fg"
               >
-                Manter chamado
+                {t('claim.keep')}
               </button>
               <button
                 type="button"
@@ -201,7 +210,7 @@ export function ClaimPage({ chamado, carregando = false, erro = null, onTentarNo
                 disabled={cancelando}
                 className="min-h-12 flex-1 rounded-xl border-2 border-mid-ink bg-surface px-4 text-base font-bold text-ink disabled:opacity-60"
               >
-                {cancelando ? 'Cancelando…' : 'Sim, cancelar'}
+                {cancelando ? t('claim.cancelling') : t('claim.yesCancel')}
               </button>
             </div>
           </div>
@@ -211,7 +220,7 @@ export function ClaimPage({ chamado, carregando = false, erro = null, onTentarNo
             onClick={() => setConfirmando(true)}
             className="min-h-12 self-start rounded-xl px-2 text-base font-bold text-ink2 underline underline-offset-4"
           >
-            Cancelar chamado
+            {t('claim.cancel')}
           </button>
         ))}
     </div>

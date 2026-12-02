@@ -12,13 +12,17 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+import br.com.gestaorisco.api.dto.response.SessaoResponse;
 import br.com.gestaorisco.api.dto.response.UsuarioResponse;
 import br.com.gestaorisco.api.exception.CredenciaisInvalidasException;
 import br.com.gestaorisco.api.exception.RegraNegocioException;
 import br.com.gestaorisco.api.model.enums.Perfil;
 import br.com.gestaorisco.api.service.AuthService;
+import org.springframework.context.annotation.Import;
+import br.com.gestaorisco.api.config.SecurityConfig;
 
 @WebMvcTest(AuthController.class)
+@Import(SecurityConfig.class)
 class AuthControllerTest {
 
     @Autowired MockMvcTester mvc;
@@ -34,20 +38,23 @@ class AuthControllerTest {
             """;
 
     private static final UsuarioResponse CIDADAO = new UsuarioResponse(
-            7, "Maria Silva", "maria@exemplo.com", "11987654321", Perfil.CIDADAO, null, null, null);
+            7, "Maria Silva", "maria@exemplo.com", "11987654321", Perfil.CIDADAO, null, null, null, false);
 
-    // 1) cadastro: caminho feliz, 201 e perfil CIDADAO
+    private static final SessaoResponse SESSAO = new SessaoResponse("token.de.teste", CIDADAO);
+
+    // 1) cadastro: caminho feliz, 201 com o token e o perfil CIDADAO
     @Test
     void cadastrar_valido_retorna201() {
-        when(authService.cadastrar(any())).thenReturn(CIDADAO);
+        when(authService.cadastrar(any())).thenReturn(SESSAO);
 
         var resposta = assertThat(mvc.post().uri("/api/auth/cadastro")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(CADASTRO_VALIDO))
             .hasStatus(HttpStatus.CREATED)
             .bodyJson();
-        resposta.extractingPath("$.id").isEqualTo(7);
-        resposta.extractingPath("$.perfil").isEqualTo("CIDADAO");
+        resposta.extractingPath("$.token").isEqualTo("token.de.teste");
+        resposta.extractingPath("$.usuario.id").isEqualTo(7);
+        resposta.extractingPath("$.usuario.perfil").isEqualTo("CIDADAO");
     }
 
     // 2) validação do DTO: CPF com dígito verificador errado, service nem é chamado
@@ -86,16 +93,18 @@ class AuthControllerTest {
             .bodyJson().extractingPath("$.detail").isEqualTo("E-mail já cadastrado");
     }
 
-    // 5) login: caminho feliz, 200 com os dados do usuário
+    // 5) login: caminho feliz, 200 com o token e os dados do usuário
     @Test
     void login_valido_retorna200() {
-        when(authService.login(any())).thenReturn(CIDADAO);
+        when(authService.login(any())).thenReturn(SESSAO);
 
-        assertThat(mvc.post().uri("/api/auth/login")
+        var resposta = assertThat(mvc.post().uri("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(LOGIN_VALIDO))
             .hasStatus(HttpStatus.OK)
-            .bodyJson().extractingPath("$.email").isEqualTo("maria@exemplo.com");
+            .bodyJson();
+        resposta.extractingPath("$.token").isEqualTo("token.de.teste");
+        resposta.extractingPath("$.usuario.email").isEqualTo("maria@exemplo.com");
     }
 
     // 6) credenciais erradas viram 401 pelo GlobalExceptionHandler
@@ -122,5 +131,45 @@ class AuthControllerTest {
             .bodyJson().extractingPath("$.campos.senha").isEqualTo("Senha é obrigatória");
 
         verifyNoInteractions(authService);
+    }
+
+    // 8) Google: rota pública, 200 com o token
+    @Test
+    void google_valido_retorna200() {
+        when(authService.entrarComGoogle("id.token.google")).thenReturn(SESSAO);
+
+        assertThat(mvc.post().uri("/api/auth/google")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"idToken":"id.token.google"}
+                    """))
+            .hasStatus(HttpStatus.OK)
+            .bodyJson().extractingPath("$.token").isEqualTo("token.de.teste");
+    }
+
+    // 9) Google sem idToken: 400, service nem é chamado
+    @Test
+    void google_semIdToken_retorna400() {
+        assertThat(mvc.post().uri("/api/auth/google")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+            .hasStatus(HttpStatus.BAD_REQUEST)
+            .bodyJson().extractingPath("$.campos.idToken").isEqualTo("idToken é obrigatório");
+
+        verifyNoInteractions(authService);
+    }
+
+    // 10) ID token recusado pelo Google: 401
+    @Test
+    void google_tokenInvalido_retorna401() {
+        when(authService.entrarComGoogle(any()))
+            .thenThrow(new CredenciaisInvalidasException("Não foi possível confirmar o login com Google. Tente de novo."));
+
+        assertThat(mvc.post().uri("/api/auth/google")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"idToken":"falso"}
+                    """))
+            .hasStatus(HttpStatus.UNAUTHORIZED);
     }
 }

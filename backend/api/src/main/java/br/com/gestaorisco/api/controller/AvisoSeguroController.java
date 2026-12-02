@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -18,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import br.com.gestaorisco.api.dto.request.AvisoSeguroRequest;
 import br.com.gestaorisco.api.dto.response.AvisoSeguroResponse;
 import br.com.gestaorisco.api.service.AvisoSeguroService;
+import br.com.gestaorisco.api.security.UsuarioLogado;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -33,13 +33,13 @@ public class AvisoSeguroController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AvisoSeguroResponse avisar(@RequestBody @Valid AvisoSeguroRequest req,
-                                      @RequestHeader("X-Usuario-Id") Integer usuarioId) {
+                                      @UsuarioLogado Integer usuarioId) {
         return avisoSeguroService.avisar(req, usuarioId);
     }
 
     // aviso ainda válido do morador; 204 quando não há
     @GetMapping("/meu")
-    public ResponseEntity<AvisoSeguroResponse> meu(@RequestHeader("X-Usuario-Id") Integer usuarioId) {
+    public ResponseEntity<AvisoSeguroResponse> meu(@UsuarioLogado Integer usuarioId) {
         return avisoSeguroService.meu(usuarioId)
             .map(ResponseEntity::ok)
             .orElseGet(() -> ResponseEntity.noContent().build());
@@ -47,7 +47,7 @@ public class AvisoSeguroController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void desfazer(@PathVariable Integer id, @RequestHeader("X-Usuario-Id") Integer usuarioId) {
+    public void desfazer(@PathVariable Integer id, @UsuarioLogado Integer usuarioId) {
         avisoSeguroService.desfazer(id, usuarioId);
     }
 
@@ -57,7 +57,7 @@ public class AvisoSeguroController {
     @GetMapping
     public List<AvisoSeguroResponse> daCidade(@RequestParam String ibge,
                                               @RequestParam(required = false) Integer horas,
-                                              @RequestHeader("X-Usuario-Id") Integer usuarioId) {
+                                              @UsuarioLogado Integer usuarioId) {
         return avisoSeguroService.daCidade(ibge, horas, usuarioId);
     }
 }

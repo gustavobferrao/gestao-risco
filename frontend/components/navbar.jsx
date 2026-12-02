@@ -14,6 +14,35 @@ const abas = [
   { id: 'claim', chave: 'tab.claim' },
 ]
 
+/**
+ * Situação do SOS ao lado da aba "Meu SOS": ponto vermelho pulsando enquanto o
+ * pedido está aberto, verde quando acabou de ser concluído.
+ * compacto: em telas médias só o ponto aparece (o texto fica para leitores de tela).
+ */
+function IndicadorSOS({ situacao, compacto = false }) {
+  const { t } = usePrefs()
+  if (!situacao) return null
+  const aberto = situacao !== 'concluido'
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm font-bold">
+      <PontoSOS aberto={aberto} />
+      <span className={cn(compacto && 'sr-only xl:not-sr-only')}>
+        <span className="sr-only">: </span>
+        {t(`sosStatus.${situacao}`)}
+      </span>
+    </span>
+  )
+}
+
+function PontoSOS({ aberto, className }) {
+  return (
+    <span aria-hidden="true" className={cn('relative flex size-3 shrink-0', className)}>
+      {aberto && <span className="absolute inset-0 rounded-full bg-[#DC2626] opacity-75 motion-safe:animate-ping" />}
+      <span className={cn('relative size-3 rounded-full ring-2 ring-white', aberto ? 'bg-[#DC2626]' : 'bg-safe')} />
+    </span>
+  )
+}
+
 function AccountMenu({ onNavigate, onLogout }) {
   const { t } = usePrefs()
   const { usuario } = useAuth()
@@ -83,9 +112,11 @@ function AccountMenu({ onNavigate, onLogout }) {
   )
 }
 
-export function Navbar({ view, onNavigate, onLogout }) {
+export function Navbar({ view, onNavigate, onLogout, situacaoSOS = null }) {
   const { prefs, atualizar, t } = usePrefs()
   const [menuAberto, setMenuAberto] = useState(false)
+  // no celular as abas ficam no menu: o botão do menu também avisa a situação do SOS
+  const avisoMenu = situacaoSOS ? ` · ${t('tab.claim')}: ${t(`sosStatus.${situacaoSOS}`)}` : ''
 
   const ir = (id) => {
     setMenuAberto(false)
@@ -111,11 +142,12 @@ export function Navbar({ view, onNavigate, onLogout }) {
                   onClick={() => ir(aba.id)}
                   aria-current={ativa ? 'page' : undefined}
                   className={cn(
-                    'min-h-11 rounded-xl px-4 text-base font-bold transition-colors',
+                    'inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-base font-bold transition-colors',
                     ativa ? 'bg-nav-fg text-nav' : 'text-nav-fg hover:bg-white/15',
                   )}
                 >
                   {t(aba.chave)}
+                  {aba.id === 'claim' && <IndicadorSOS situacao={situacaoSOS} compacto />}
                 </button>
               )
             })}
@@ -142,10 +174,13 @@ export function Navbar({ view, onNavigate, onLogout }) {
             onClick={() => setMenuAberto((v) => !v)}
             aria-expanded={menuAberto}
             aria-controls="menu-mobile"
-            aria-label={menuAberto ? t('menu.close') : t('menu.open')}
-            className="flex size-11 items-center justify-center rounded-xl hover:bg-white/15 lg:hidden"
+            aria-label={(menuAberto ? t('menu.close') : t('menu.open')) + avisoMenu}
+            className="relative flex size-11 items-center justify-center rounded-xl hover:bg-white/15 lg:hidden"
           >
             {menuAberto ? <X className="size-6" aria-hidden="true" /> : <Menu className="size-6" aria-hidden="true" />}
+            {situacaoSOS && !menuAberto && (
+              <PontoSOS aberto={situacaoSOS !== 'concluido'} className="absolute right-1.5 top-1.5" />
+            )}
           </button>
         </div>
       </div>
@@ -162,11 +197,12 @@ export function Navbar({ view, onNavigate, onLogout }) {
                     onClick={() => ir(aba.id)}
                     aria-current={ativa ? 'page' : undefined}
                     className={cn(
-                      'min-h-12 w-full rounded-xl px-4 text-left text-lg font-bold',
+                      'flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 text-left text-lg font-bold',
                       ativa ? 'bg-nav-fg text-nav' : 'text-nav-fg hover:bg-white/15',
                     )}
                   >
                     {t(aba.chave)}
+                    {aba.id === 'claim' && <IndicadorSOS situacao={situacaoSOS} />}
                   </button>
                 </li>
               )

@@ -7,6 +7,7 @@ import br.com.gestaorisco.api.model.enums.Perfil;
 /**
  * Dados públicos do usuário. Nunca inclui senhaHash nem CPF.
  * orgaoId, orgaoNome e orgaoCodigoIbge (cidade do órgão) só vêm preenchidos para AGENTE.
+ * modoSimulacao: o usuário entrou na simulação do simpósio.
  */
 public record UsuarioResponse(
         Integer id,
@@ -16,7 +17,8 @@ public record UsuarioResponse(
         Perfil perfil,
         Integer orgaoId,
         String orgaoNome,
-        String orgaoCodigoIbge) {
+        String orgaoCodigoIbge,
+        boolean modoSimulacao) {
 
     /** Acessa orgao e a localidade dele (LAZY): chamar dentro da transação do service. */
     public static UsuarioResponse from(Usuario u) {
@@ -29,6 +31,7 @@ public record UsuarioResponse(
                 u.getPerfil(),
                 orgao != null ? orgao.getId() : null,
                 orgao != null ? orgao.getNome() : null,
-                orgao != null && orgao.getLocalidade() != null ? orgao.getLocalidade().getCodigoIbge() : null);
+                orgao != null && orgao.getLocalidade() != null ? orgao.getLocalidade().getCodigoIbge() : null,
+                u.isModoSimulacao());
     }
 }

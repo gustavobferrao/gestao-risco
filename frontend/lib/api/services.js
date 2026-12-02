@@ -1,5 +1,5 @@
 // Serviços por recurso. Os componentes chamam só estas funções, nunca fetch direto.
-// Endpoints que exigem usuário (X-Usuario-Id) ficam para a etapa de autenticação.
+// O token do usuário logado vai em todas as chamadas (lib/api/client.js).
 
 import { api } from '@/lib/api/client'
 import {
@@ -53,14 +53,37 @@ export function corpoEndereco({ modo, cep, logradouro, numero, complemento, bair
 }
 
 export const authService = {
-  /** Devolve UsuarioResponse: { id, nome, email, telefone, perfil, orgaoId, orgaoNome } */
+  /** Devolve { token, usuario }; usuario = { id, nome, email, telefone, perfil, orgaoId, orgaoNome } */
   login({ email, senha }) {
     return api('/api/auth/login', { metodo: 'POST', corpo: { email: email.trim(), senha } })
   },
 
-  /** Cadastro público: a API sempre cria CIDADAO. */
+  /** Login com Google: manda o ID token do Google Identity Services; devolve { token, usuario }. */
+  google(idToken) {
+    return api('/api/auth/google', { metodo: 'POST', corpo: { idToken } })
+  },
+
+  /** Cadastro público: a API sempre cria CIDADAO e já devolve { token, usuario }. */
   cadastrar(dados) {
     return api('/api/auth/cadastro', { metodo: 'POST', corpo: corpoCadastro(dados) })
+  },
+}
+
+/** Simulação do simpósio: o participante passa a "estar" no local da simulação (a faculdade). */
+export const simulacaoService = {
+  /** { ativa, local, latitude, longitude, codigoIbge, cidade, uf }; desligada, só ativa = false */
+  configuracao({ signal } = {}) {
+    return api('/api/simulacao', { signal })
+  },
+
+  /** Entra na simulação; devolve o usuário com modoSimulacao = true. */
+  entrar() {
+    return api('/api/simulacao/participacao', { metodo: 'PUT' })
+  },
+
+  /** Sai da simulação; devolve o usuário com modoSimulacao = false. */
+  sair() {
+    return api('/api/simulacao/participacao', { metodo: 'DELETE' })
   },
 }
 
@@ -77,7 +100,7 @@ export const alertasService = {
     const dados = await api('/api/alertas', { params: filtros, signal })
     return dados.map(adaptarAlerta)
   },
-  /** Agente emite um alerta. O órgão vem do agente (X-Usuario-Id). */
+  /** Agente emite um alerta. O órgão vem do agente logado (token). */
   async emitir({ tipo, severidade, areasIds, instrucao }) {
     const dados = await api('/api/alertas', {
       metodo: 'POST',

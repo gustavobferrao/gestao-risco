@@ -229,6 +229,9 @@ Também dá para criar um morador novo pela tela **Criar conta**.
 | `PORT` | `8080` | *Opcional.* Porta da API. O padrão é `8080`; o Render define a dele |
 | `JPA_DDL_AUTO` | `update` | *Opcional.* O que o Hibernate faz com as tabelas ao subir. O padrão é `update`; em produção use `none` |
 | `DB_POOL_SIZE` | `5` | *Opcional.* Máximo de conexões abertas com o banco. O padrão é `5` |
+| `JWT_SECRET` | *(string aleatória)* | **Obrigatória.** Assina o token do SafeZone; pelo menos 32 bytes (`openssl rand -base64 48`). Sem ela a API não sobe |
+| `JWT_EXPIRACAO_HORAS` | `12` | *Opcional.* Validade do token. O padrão é `12` |
+| `GOOGLE_CLIENT_ID` | `<id>.apps.googleusercontent.com` | *Opcional.* ID do cliente OAuth do Google Cloud. Vazio deixa o login com Google desligado |
 
 ### Front: `frontend/.env.local`
 
@@ -236,6 +239,7 @@ Também dá para criar um morador novo pela tela **Criar conta**.
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8080` | URL base da API, sem barra no final |
 | `NEXT_PUBLIC_MAP_TILES_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | *Opcional.* Servidor dos blocos do mapa. Em produção, use um provedor próprio: o servidor público do OSM não é para uso intenso |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | `<id>.apps.googleusercontent.com` | *Opcional.* Mesmo ID do cliente OAuth da API. Vazio esconde o botão "Continuar com o Google" |
 
 > Nunca commite `.env` nem `.env.local`: os dois já estão no `.gitignore`.
 
@@ -245,12 +249,13 @@ Também dá para criar um morador novo pela tela **Criar conta**.
 
 Base: `http://localhost:8080`. Todas as respostas são JSON. Os erros seguem o padrão **ProblemDetail** (RFC 9457), com `status`, `detail` e, em erros de validação, `campos` (erros por campo).
 
-**Usuário** indica que a rota exige o cabeçalho `X-Usuario-Id` (veja [Autenticação](#autenticação-e-perfis)).
+**Usuário** indica que a rota exige o token do SafeZone no cabeçalho `Authorization: Bearer <token>` (veja [Autenticação](#autenticação-e-perfis)).
 
 | Método | Rota | Usuário | Descrição |
 |---|---|---|---|
-| `POST` | `/api/auth/cadastro` | — | Cadastro público (sempre cria `CIDADAO`) |
-| `POST` | `/api/auth/login` | — | Login; devolve `id`, `nome`, `perfil`, `orgaoId` e `orgaoNome` |
+| `POST` | `/api/auth/cadastro` | — | Cadastro público (sempre cria `CIDADAO`); devolve `{ token, usuario }` |
+| `POST` | `/api/auth/login` | — | Login com e-mail e senha; devolve `{ token, usuario }` (`id`, `nome`, `perfil`, `orgaoId`, `orgaoNome`) |
+| `POST` | `/api/auth/google` | — | Login com Google: recebe `{ idToken }`, cria um `CIDADAO` no primeiro acesso e devolve `{ token, usuario }` |
 | `POST` | `/api/agentes` | agente | Um agente cadastra outro agente (no mesmo órgão) |
 | `GET` | `/api/alertas` | — | Lista alertas (filtros: `status`, `areaId`) |
 | `POST` | `/api/alertas` | agente | Emite alerta para uma ou mais áreas |
@@ -276,9 +281,9 @@ A coleção do Postman com exemplos de todas as rotas está em [`backend/api/pos
 - O **perfil vem do banco**: no login, a API devolve `CIDADAO` ou `AGENTE`, e o front abre o painel correspondente.
 - O **cadastro público** sempre cria cidadão. **Agentes** são cadastrados por outro agente (aba **Equipe**) e herdam o órgão dele. O primeiro agente vem do script `04_usuarios_teste.sql`.
 - As senhas são guardadas com **BCrypt**.
-- Hoje a API identifica o usuário pelo cabeçalho **`X-Usuario-Id`**, que o front envia automaticamente após o login. A sessão fica salva no navegador.
-
-> ⚠️ **Limitação conhecida:** sem token, qualquer pessoa que conheça a API pode enviar outro `X-Usuario-Id`. Isso serve para desenvolvimento e MVP, mas **antes de publicar** é obrigatório implementar **JWT + Spring Security** (veja o roadmap). No front, a troca fica concentrada em `frontend/lib/api/client.js`.
+- Dá para entrar com **e-mail e senha** ou com **Google**. No primeiro acesso pelo Google, a API cria um cidadão só com nome e e-mail (sem CPF, telefone ou senha). Quem já tem conta com o mesmo e-mail, inclusive agente, passa a poder entrar pelo Google e continua com o mesmo perfil.
+- Depois do login, a API devolve um **token do SafeZone** (JWT assinado pela própria API, válido por 12 horas). O front envia o token em `Authorization: Bearer <token>`; o id do usuário sai do token, nunca de um cabeçalho que o cliente possa forjar. Token ausente, vencido ou adulterado recebe **401**.
+- Leituras públicas (alertas, áreas, abrigos, localidades, previsão, CEP e a documentação Swagger) não exigem token.
 
 ---
 
@@ -328,9 +333,8 @@ pnpm build    # garante que o projeto compila
 ### 🔜 Roadmap
 
 1. Integrar as ações de escrita (alertas, SOS, fila de pedidos)
-2. Autenticação com **JWT + Spring Security**
-3. Endpoints de abrigos para o agente e `GET /api/ocorrencias` (histórico geral sem 1 + N requisições)
-4. Provedor de mapas próprio para produção
+2. Endpoints de abrigos para o agente e `GET /api/ocorrencias` (histórico geral sem 1 + N requisições)
+3. Provedor de mapas próprio para produção
 
 ---
 
@@ -340,8 +344,8 @@ A produção usa **Vercel** (front), **Render** (API em Docker) e **TiDB Cloud S
 
 | Parte | Onde | Configuração |
 |---|---|---|
-| Front | Vercel, Root Directory `frontend` | `NEXT_PUBLIC_API_URL` = URL da API no Render, sem barra no final |
-| API | Render, Web Service Docker, Root Directory `backend/api` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JPA_DDL_AUTO=none`, `DB_POOL_SIZE=5` e `CORS_ALLOWED_ORIGINS` = URL da Vercel |
+| Front | Vercel, Root Directory `frontend` | `NEXT_PUBLIC_API_URL` = URL da API no Render, sem barra no final, e `NEXT_PUBLIC_GOOGLE_CLIENT_ID` |
+| API | Render, Web Service Docker, Root Directory `backend/api` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JPA_DDL_AUTO=none`, `DB_POOL_SIZE=5`, `CORS_ALLOWED_ORIGINS` = URL da Vercel, `JWT_SECRET` e `GOOGLE_CLIENT_ID` |
 | Banco | TiDB Cloud Starter | Dump do banco local sem triggers e views, depois [`database/tidb/01_auditoria_views.sql`](database/tidb/01_auditoria_views.sql) |
 
 O TiDB é compatível com MySQL, mas não tem triggers, stored procedures nem funções geográficas. Por isso:

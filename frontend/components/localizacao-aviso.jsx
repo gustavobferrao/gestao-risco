@@ -8,7 +8,8 @@ import { cn } from '@/lib/utils'
 
 const nomeCidade = (c) => (c ? `${c.nome}${c.uf ? ` (${c.uf})` : ''}` : '')
 
-function textoOrigem({ origem, cidade }, referencia) {
+function textoOrigem({ origem, cidade, local }, referencia) {
+  if (origem === 'simulacao') return `Simulação: você está em ${local}, ${nomeCidade(cidade)}. As distâncias partem daí.`
   if (referencia && (origem === 'cidade-endereco' || origem === 'cidade-escolhida'))
     return `Há alerta ativo em ${referencia}: distâncias a partir dessa área de ${nomeCidade(cidade)}.`
   switch (origem) {

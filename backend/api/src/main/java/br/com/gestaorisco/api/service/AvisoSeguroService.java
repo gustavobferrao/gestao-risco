@@ -39,16 +39,20 @@ public class AvisoSeguroService {
     private final LocalidadeRepository localidadeRepository;
     private final AlertaRepository alertaRepository;
     private final UsuarioService usuarioService;
+    private final SimulacaoService simulacaoService;
 
     @Transactional
     public AvisoSeguroResponse avisar(AvisoSeguroRequest req, Integer usuarioId) {
         Usuario usuario = usuarioService.buscar(usuarioId);
+        boolean simulacao = simulacaoService.estaNaSimulacao(usuario);
 
         AvisoSeguro aviso = new AvisoSeguro();
         aviso.setUsuario(usuario);
+        aviso.setSimulacao(simulacao); // aviso do exercício só aparece para quem está na simulação
         aviso.setMensagem(req.mensagem() == null || req.mensagem().isBlank() ? null : req.mensagem().trim());
 
         AreaRisco area = req.areaRiscoId() == null ? null : areaRiscoRepository.findById(req.areaRiscoId())
+            .filter(a -> a.isSimulacao() == simulacao) // área do outro "mundo" não existe para ele
             .orElseThrow(() -> new RecursoNaoEncontradoException("Área risco " + req.areaRiscoId() + " não encontrada."));
         aviso.setAreaRisco(area);
 
@@ -67,11 +71,13 @@ public class AvisoSeguroService {
         return AvisoSeguroResponse.from(avisoSeguroRepository.save(aviso));
     }
 
-    /** Aviso ainda válido do morador (das últimas VALIDADE_HORAS), se houver. */
+    /** Aviso ainda válido do morador (das últimas VALIDADE_HORAS), se houver; na simulação, só o feito nela. */
     public Optional<AvisoSeguroResponse> meu(Integer usuarioId) {
-        usuarioService.buscar(usuarioId);
+        Usuario usuario = usuarioService.buscar(usuarioId);
+        boolean simulacao = simulacaoService.estaNaSimulacao(usuario);
         return avisoSeguroRepository
-            .findFirstByUsuarioIdAndDataHoraAfterOrderByDataHoraDesc(usuarioId, LocalDateTime.now().minusHours(VALIDADE_HORAS))
+            .findFirstByUsuarioIdAndSimulacaoAndDataHoraAfterOrderByDataHoraDesc(
+                usuarioId, simulacao, LocalDateTime.now().minusHours(VALIDADE_HORAS))
             .map(AvisoSeguroResponse::from);
     }
 
@@ -89,12 +95,14 @@ public class AvisoSeguroService {
     /**
      * Para o agente: avisos da cidade nas últimas horas (padrão 24, máximo 7 dias).
      * Só o aviso mais recente de cada morador, para ninguém aparecer duas vezes.
+     * Agente na simulação vê só os avisos dela; fora, só os reais.
      */
     public List<AvisoSeguroResponse> daCidade(String ibge, Integer horas, Integer usuarioId) {
-        usuarioService.exigirAgente(usuarioId);
+        Usuario agente = usuarioService.exigirAgente(usuarioId);
+        boolean simulacao = simulacaoService.estaNaSimulacao(agente);
         int janela = horas == null ? VALIDADE_HORAS : Math.clamp(horas, 1, MAX_HORAS_AGENTE);
         Set<Integer> moradores = new HashSet<>();
-        return avisoSeguroRepository.daCidade(ibge, LocalDateTime.now().minusHours(janela)).stream()
+        return avisoSeguroRepository.daCidade(ibge, LocalDateTime.now().minusHours(janela), simulacao).stream()
             .filter(a -> moradores.add(a.getUsuario().getId()))
             .map(AvisoSeguroResponse::from)
             .toList();

@@ -15,6 +15,8 @@ import { TeamPage } from '@/components/agent/team-page'
 import { useCidadeDoAgente } from '@/lib/use-cidade-agente'
 import { useDetalheArea } from '@/lib/use-detalhe-area'
 import { tiposEvento } from '@/lib/agent-data'
+import { SimulacaoCaixa } from '@/components/simulacao-caixa'
+import { useSimulacao } from '@/lib/use-simulacao'
 
 const INTERVALO_ATUALIZACAO_MS = 60 * 1000
 // pedidos de ajuda chegam a qualquer momento: a fila atualiza mais rápido
@@ -27,6 +29,8 @@ const alertaDaCidade = (a, ibge) => !ibge || a.areas.some((ar) => ar.codigoIbge 
 export function AgentApp({ onLogout }) {
   const { usuario } = useAuth()
   const { verArea, modalArea } = useDetalheArea()
+  // no modo simulação, a API devolve só as áreas e os alertas da simulação (a faculdade)
+  const { simulacao, emSimulacao, entrar: entrarSimulacao, sair: sairSimulacao } = useSimulacao()
   const [view, setView] = useState('painel')
   const [modalAlerta, setModalAlerta] = useState(null)
   const [aviso, setAviso] = useState('')
@@ -152,6 +156,16 @@ export function AgentApp({ onLogout }) {
             onNovoAlerta={() => abrirModal()}
             onVerAlertas={() => navegar('alertas')}
             onVerAbrigos={() => navegar('abrigos')}
+            caixaSimulacao={
+              <SimulacaoCaixa
+                perfil="agente"
+                className="sm:max-w-md"
+                simulacao={simulacao}
+                emSimulacao={emSimulacao}
+                onEntrar={entrarSimulacao}
+                onSair={sairSimulacao}
+              />
+            }
           />
         )}
         {view === 'alertas' && (

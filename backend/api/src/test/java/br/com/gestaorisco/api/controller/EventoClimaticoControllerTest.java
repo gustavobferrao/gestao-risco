@@ -14,8 +14,11 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import br.com.gestaorisco.api.dto.response.EventoClimaticoResponse;
 import br.com.gestaorisco.api.service.EventoClimaticoService;
+import org.springframework.context.annotation.Import;
+import br.com.gestaorisco.api.config.SecurityConfig;
 
 @WebMvcTest(EventoClimaticoController.class)
+@Import(SecurityConfig.class)
 class EventoClimaticoControllerTest {
 
     @Autowired MockMvcTester mvc;
