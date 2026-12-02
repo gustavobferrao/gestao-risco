@@ -97,9 +97,16 @@ export function oQueSignifica({ cidade, avisos, dias, agente, hoje }) {
 /** Aviso do INMET -> dados iniciais do modal "Emitir alerta" do agente. */
 export function alertaPreventivoDoAviso(aviso, cidade) {
   const d = aviso.descricao.toLowerCase()
+  // tipo de lib/agent-data.js#categoriasEvento mais próximo da descrição do INMET
   let tipo = 'outros'
-  if (/vento|vendaval|tempestade|ciclone/.test(d)) tipo = 'vendaval'
-  else if (/chuv|acumulado/.test(d)) tipo = 'alagamento'
+  if (/tempestade|raio/.test(d)) tipo = 'tempestade'
+  else if (/granizo/.test(d)) tipo = 'granizo'
+  else if (/vento|vendaval|ciclone/.test(d)) tipo = 'vendaval'
+  else if (/chuv|acumulado/.test(d)) tipo = 'chuva-forte'
+  else if (/calor/.test(d)) tipo = 'onda-calor'
+  else if (/frio|geada/.test(d)) tipo = 'onda-frio'
+  else if (/seca|estiagem|umidade/.test(d)) tipo = 'estiagem'
+  else if (/ressaca|ondas|mar[eé]/.test(d)) tipo = 'ressaca'
   const periodo = `de ${dataHoraAviso(aviso.inicio).texto} até ${dataHoraAviso(aviso.fim).texto}`
   const instrucoes = (aviso.instrucoes ?? []).slice(0, 3).join(' ')
   return {

@@ -10,9 +10,47 @@ import { Segmented } from '@/components/form-controls'
 import { areasRiscoService } from '@/lib/api/services'
 import { useApi } from '@/lib/api/use-api'
 import { cn } from '@/lib/utils'
-import { niveisSeveridade, tiposEvento } from '@/lib/agent-data'
+import { categoriasEvento, niveisSeveridade, tiposEvento } from '@/lib/agent-data'
 
 const rotuloNivelArea = (nivel) => (nivel === 'info' ? 'BAIXO' : undefined)
+
+/** Tipo de evento em dois passos: a categoria (com ícone) e, dentro dela, o tipo. */
+function SeletorTipo({ tipo, onChange }) {
+  const categoriaAtual = tiposEvento.find((t) => t.id === tipo)?.categoria ?? 'outro'
+  const categoria = categoriasEvento.find((c) => c.id === categoriaAtual)
+  return (
+    <div className="flex flex-col gap-3">
+      <fieldset>
+        <legend className="mb-2 text-base font-semibold text-ink">Categoria do evento</legend>
+        <div role="radiogroup" aria-label="Categoria do evento" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {categoriasEvento.map(({ id, label, Icon, tipos }) => {
+            const ativo = id === categoriaAtual
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={ativo}
+                // trocar de categoria já escolhe o primeiro tipo dela
+                onClick={() => !ativo && onChange(tipos[0].id)}
+                className={cn(
+                  'flex min-h-14 items-center gap-2.5 rounded-xl border-2 px-3 text-left text-base font-semibold transition-colors',
+                  ativo ? 'border-brand bg-brand text-brand-fg' : 'border-line-strong bg-surface text-ink hover:bg-brand-soft',
+                )}
+              >
+                <Icon className="size-5 shrink-0" aria-hidden="true" />
+                {label}
+              </button>
+            )
+          })}
+        </div>
+      </fieldset>
+      {categoria.tipos.length > 1 && (
+        <Segmented legend="Tipo de evento" name="tipo-evento" value={tipo} onChange={onChange} options={categoria.tipos} />
+      )}
+    </div>
+  )
+}
 
 /** Seleção múltipla de áreas: o AlertaRequest da API aceita várias (areasRiscoIds). */
 function SeletorAreas({ areasReq, cidade, selecionadas, onAlternar, erro }) {
@@ -149,7 +187,7 @@ export function NewAlertModal({ inicial, cidade, onEmitir, onFechar }) {
           erro={tentou ? erroAreas : undefined}
         />
 
-        <Segmented legend="Tipo de evento" name="tipo-evento" value={tipo} onChange={setTipo} options={tiposEvento} />
+        <SeletorTipo tipo={tipo} onChange={setTipo} />
 
         <fieldset>
           <legend className="mb-2 text-base font-semibold text-ink">Nível de severidade</legend>
