@@ -13,6 +13,7 @@ import { SOSQuickMenu, tiposSOS } from '@/components/sos-quick-menu'
 const HOLD_MS = 1500
 
 function HoldToConfirmButton({ onConfirm, children }) {
+  const { t } = usePrefs()
   const [progresso, setProgresso] = useState(0)
   const inicio = useRef(null)
   const frame = useRef(null)
@@ -70,11 +71,11 @@ function HoldToConfirmButton({ onConfirm, children }) {
         />
         <span className="relative flex items-center justify-center gap-2">
           <Hand className="size-6" aria-hidden="true" />
-          {progresso > 0 ? 'Continue segurando...' : children}
+          {progresso > 0 ? t('sos.holding') : children}
         </span>
       </button>
       <p id="sos-hold-dica" className="text-center text-sm font-semibold text-ink2">
-        Segure o botão por 1,5 segundo para enviar.
+        {t('sos.holdHint')}
       </p>
     </div>
   )
@@ -127,7 +128,7 @@ function SOSDialog({ tipo, cidade, onTrocarTipo, onClose, onSubmit }) {
     try {
       await onSubmit({ tipo, descricao: descricao.trim(), localizacao, areaId: area?.id ?? null, pets: pets.ativo ? pets : null })
     } catch (erro) {
-      setErroEnvio(erro?.message ?? 'Não foi possível enviar o pedido. Tente de novo.')
+      setErroEnvio(erro?.message ?? t('sos.sendError'))
       setEnviando(false)
     }
   }
@@ -164,7 +165,7 @@ function SOSDialog({ tipo, cidade, onTrocarTipo, onClose, onSubmit }) {
           noValidate
           className="mt-3 flex flex-col gap-4"
         >
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Tipo de pedido">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('sos.typeGroup')}>
             {Object.values(tiposSOS).map((op) => (
               <button
                 key={op.id}
@@ -282,7 +283,7 @@ function SOSDialog({ tipo, cidade, onTrocarTipo, onClose, onSubmit }) {
           )}
           {enviando && (
             <p role="status" className="text-center text-base font-bold text-ink2">
-              Enviando o pedido…
+              {t('sos.sending')}
             </p>
           )}
 
@@ -296,7 +297,7 @@ function SOSDialog({ tipo, cidade, onTrocarTipo, onClose, onSubmit }) {
                 tipo === 'seguro' ? 'bg-safe' : 'bg-[#DC2626]',
               )}
             >
-              {tipo === 'seguro' ? 'Avisar que estou seguro' : t('sos.send')}
+              {tipo === 'seguro' ? t('sos.sendSafe') : t('sos.send')}
             </button>
           )}
         </form>
@@ -306,6 +307,7 @@ function SOSDialog({ tipo, cidade, onTrocarTipo, onClose, onSubmit }) {
 }
 
 function SOSToast({ toast, onFechar, onVerChamado }) {
+  const { t } = usePrefs()
   useEffect(() => {
     const id = setTimeout(onFechar, 9000)
     return () => clearTimeout(id)
@@ -320,12 +322,10 @@ function SOSToast({ toast, onFechar, onVerChamado }) {
       <CircleCheck className="mt-0.5 size-6 shrink-0 text-safe" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="text-base font-extrabold">
-          {toast.tipo === 'seguro' ? 'Aviso enviado' : `Pedido enviado · Protocolo ${toast.protocolo}`}
+          {toast.tipo === 'seguro' ? t('sos.safeSentTitle') : t('sos.toastTitle', { protocolo: toast.protocolo })}
         </p>
         <p className="text-sm text-ink2">
-          {toast.tipo === 'seguro'
-            ? 'A Defesa Civil da sua cidade já vê que você está seguro.'
-            : 'Fique em local seguro. Acompanhe em "Meu chamado" quando a equipe começar o atendimento.'}
+          {toast.tipo === 'seguro' ? t('sos.safeSentDesc') : t('sos.toastDesc')}
         </p>
         {toast.tipo !== 'seguro' && (
           <button
@@ -336,14 +336,14 @@ function SOSToast({ toast, onFechar, onVerChamado }) {
             }}
             className="mt-2 min-h-11 rounded-lg bg-brand px-4 text-base font-bold text-brand-fg"
           >
-            Ver meu chamado
+            {t('sos.viewClaim')}
           </button>
         )}
       </div>
       <button
         type="button"
         onClick={onFechar}
-        aria-label="Fechar aviso"
+        aria-label={t('sos.closeToast')}
         className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-brand-soft"
       >
         <X className="size-5" aria-hidden="true" />
@@ -379,7 +379,7 @@ export function SOSButton({ onSubmit, onVerChamado, pedidosAtivos = 0, cidade = 
         ref={botao}
         type="button"
         onClick={() => setMenuAberto((v) => !v)}
-        aria-label={pedidosAtivos > 0 ? `${t('sos.aria')} · ${pedidosAtivos} pedido(s) ativo(s)` : t('sos.aria')}
+        aria-label={pedidosAtivos > 0 ? `${t('sos.aria')} · ${t('sos.activeCount', { n: pedidosAtivos })}` : t('sos.aria')}
         aria-haspopup="menu"
         aria-expanded={menuAberto}
         aria-controls={menuAberto ? 'sos-menu' : undefined}

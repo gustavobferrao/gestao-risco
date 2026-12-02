@@ -4,7 +4,7 @@ import { CriticalAlertCard } from '@/components/critical-alert-card'
 import { MetricCard } from '@/components/metric-card'
 import { LocalizacaoAviso } from '@/components/localizacao-aviso'
 import { RiskMap } from '@/components/risk-map'
-import { etapasChamado } from '@/lib/mock-data'
+import { usePrefs } from '@/lib/prefs-context'
 import { googleMapsRotaUrl } from '@/lib/maps'
 import { severidades } from '@/lib/severity'
 
@@ -39,6 +39,7 @@ export function Overview({
   onDesfazerSeguro,
   onVerChamado,
 }) {
+  const { t } = usePrefs()
   const ativos = alertas.filter((a) => a.status === 'ativo')
   const critico = ativos.find((a) => a.nivel_severidade === 'critico')
   const abrigoCard = cardAbrigo(abrigo, abrigosReq)
@@ -89,13 +90,13 @@ export function Overview({
           acao={abrigoCard.acao}
         />
         <MetricCard
-          rotulo="Chamado em andamento"
-          valor={chamado ? chamado.protocolo : 'Nenhum'}
-          legenda={chamado ? etapasChamado[chamado.etapaAtual].titulo : 'Use o botão SOS se precisar'}
+          rotulo={t('claim.title')}
+          valor={chamado ? chamado.protocolo : t('claim.overviewNone')}
+          legenda={chamado ? t(`sosStatus.${chamado.status}`) : t('claim.overviewHint')}
           Icon={LifeBuoy}
           tom="info"
           onClick={chamado ? onVerChamado : undefined}
-          acao="Ver detalhes do chamado"
+          acao={t('sos.viewClaim')}
         />
       </div>
 

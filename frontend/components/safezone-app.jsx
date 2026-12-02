@@ -27,6 +27,24 @@ const INTERVALO_CHAMADO_MS = 20 * 1000
 // abrigos ativos da cidade: o bastante para achar o mais perto da área do alerta
 const LIMITE_ABRIGOS = 50
 const AGUARDANDO = new Promise(() => {})
+// depois de concluído, a aba "Meu SOS" ainda mostra "Concluído" por este tempo
+const MINUTOS_CONCLUIDO_NA_ABA = 60
+
+/**
+ * Situação do SOS para o indicador da aba: 'recebido' (aguardando),
+ * 'atendimento' (equipe a caminho), 'concluido' (recente) ou null (aba neutra).
+ */
+function situacaoDoSOS(chamadoAtivo, ultimoChamado) {
+  if (chamadoAtivo) return chamadoAtivo.status
+  if (
+    ultimoChamado?.status === 'concluido' &&
+    ultimoChamado.minutosDesdeEncerramento !== null &&
+    ultimoChamado.minutosDesdeEncerramento < MINUTOS_CONCLUIDO_NA_ABA
+  ) {
+    return 'concluido'
+  }
+  return null
+}
 
 function Dashboard({ onLogout }) {
   const [view, setView] = useState('overview')
@@ -70,10 +88,11 @@ function Dashboard({ onLogout }) {
     return () => clearInterval(id)
   }, [recarregarPedidos])
   const pedidos = pedidosReq.dados ?? []
-  // "Meu chamado" mostra o pedido em aberto mais recente; sem nenhum, o último encerrado
+  // "Meu SOS" mostra o pedido em aberto mais recente; sem nenhum, o último encerrado
   const chamadoAtivo = pedidos.find((p) => p.ativo) ?? null
   const chamado = chamadoAtivo ?? pedidos[0] ?? null
   const pedidosAtivos = pedidos.filter((p) => p.ativo).length
+  const situacaoSOS = situacaoDoSOS(chamadoAtivo, pedidos[0])
 
   // alertas são críticos: atualiza periodicamente sem recarregar a página
   const recarregarAlertas = alertasReq.recarregar
@@ -179,7 +198,7 @@ function Dashboard({ onLogout }) {
 
   return (
     <div className="min-h-screen bg-bg text-ink">
-      <Navbar view={view} onNavigate={navegar} onLogout={onLogout} />
+      <Navbar view={view} onNavigate={navegar} onLogout={onLogout} situacaoSOS={situacaoSOS} />
 
       <main className="mx-auto max-w-6xl px-4 pb-32 pt-20 sm:px-6">
         {view === 'overview' && (
