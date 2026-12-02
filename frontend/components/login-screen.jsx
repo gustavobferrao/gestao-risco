@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CircleAlert, Contrast, Eye, EyeOff, LogIn } from 'lucide-react'
+import { BellRing, CircleAlert, Contrast, Eye, EyeOff, House, LifeBuoy, LogIn, ShieldCheck } from 'lucide-react'
 import { GoogleLoginButton, googleLoginAtivo } from '@/components/google-login-button'
 import { SafeZoneLogo } from '@/components/safezone-logo'
 import { FloatingField } from '@/components/signup/floating-field'
@@ -9,6 +9,14 @@ import { useAuth } from '@/lib/auth-context'
 import { emailValido } from '@/lib/masks'
 import { usePrefs } from '@/lib/prefs-context'
 import { cn } from '@/lib/utils'
+
+// O que o SafeZone faz, no painel de apresentação da esquerda
+const RECURSOS = [
+  { icone: BellRing, texto: 'Alertas da Defesa Civil para as áreas de risco da sua cidade' },
+  { icone: House, texto: 'Abrigos mais próximos, com vagas e aceitação de animais' },
+  { icone: LifeBuoy, texto: 'Pedido de socorro (SOS) acompanhado até o atendimento' },
+  { icone: ShieldCheck, texto: 'Aviso "estou seguro" para a equipe saber quem está bem' },
+]
 
 // O perfil (morador ou agente) vem do banco no login: a tela não pergunta.
 export function LoginScreen({ onCriarConta }) {
@@ -65,31 +73,65 @@ export function LoginScreen({ onCriarConta }) {
     </button>
   )
 
-  return (
-    <div className="flex min-h-screen flex-col bg-bg text-ink">
-      <header className="bg-nav text-nav-fg shadow-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2.5 px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <SafeZoneLogo />
-            <span className="text-xl font-extrabold tracking-tight">SafeZone</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => atualizar({ altoContraste: !prefs.altoContraste })}
-            aria-pressed={prefs.altoContraste}
-            aria-label={t('contrast.toggle')}
-            title={t('contrast.toggle')}
-            className={cn(
-              'flex size-11 items-center justify-center rounded-full border-2 transition-colors',
-              prefs.altoContraste ? 'border-nav-fg bg-nav-fg text-nav' : 'border-white/50 text-nav-fg hover:bg-white/15',
-            )}
-          >
-            <Contrast className="size-5" aria-hidden="true" />
-          </button>
-        </div>
-      </header>
+  const botaoContraste = (
+    <button
+      type="button"
+      onClick={() => atualizar({ altoContraste: !prefs.altoContraste })}
+      aria-pressed={prefs.altoContraste}
+      aria-label={t('contrast.toggle')}
+      title={t('contrast.toggle')}
+      className={cn(
+        'flex size-11 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+        prefs.altoContraste ? 'border-nav-fg bg-nav-fg text-nav' : 'border-white/50 text-nav-fg hover:bg-white/15',
+      )}
+    >
+      <Contrast className="size-5" aria-hidden="true" />
+    </button>
+  )
 
-      <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
+  return (
+    <div className="flex min-h-screen flex-col bg-bg text-ink lg:grid lg:grid-cols-2">
+      {/* Apresentação: no celular vira um cabeçalho compacto acima do login */}
+      <aside className="relative overflow-hidden bg-nav text-nav-fg">
+        {/* detalhe decorativo: ondas de alerta saindo do canto */}
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -left-40 hidden lg:block">
+          <div className="size-[34rem] rounded-full border-2 border-white/10" />
+          <div className="absolute inset-16 rounded-full border-2 border-white/10" />
+          <div className="absolute inset-32 rounded-full border-2 border-white/10" />
+        </div>
+
+        <div className="relative flex h-full flex-col gap-6 px-4 py-5 sm:px-6 lg:px-12 lg:py-10 xl:px-16">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <SafeZoneLogo size={56} />
+              <span className="text-2xl font-extrabold tracking-tight lg:text-3xl">SafeZone</span>
+            </div>
+            {botaoContraste}
+          </div>
+
+          <div className="flex flex-col gap-4 lg:my-auto lg:max-w-lg lg:gap-8">
+            <p className="text-xl font-extrabold leading-tight sm:text-2xl lg:text-4xl">
+              Informação clara para agir antes, durante e depois de um desastre.
+            </p>
+            <p className="hidden text-lg leading-relaxed lg:block">
+              O SafeZone reúne alertas, áreas de risco, abrigos e pedidos de ajuda da sua cidade em um só lugar,
+              ligando moradores e agentes da Defesa Civil.
+            </p>
+            <ul className="hidden flex-col gap-4 lg:flex">
+              {RECURSOS.map(({ icone: Icone, texto }) => (
+                <li key={texto} className="flex items-start gap-3 text-base font-semibold">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                    <Icone className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="pt-2">{texto}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </aside>
+
+      <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6 lg:min-h-screen lg:px-12">
         <div className="w-full max-w-md">
           <div className="mb-6 text-center">
             <h1 className="text-3xl font-extrabold">Entrar</h1>
