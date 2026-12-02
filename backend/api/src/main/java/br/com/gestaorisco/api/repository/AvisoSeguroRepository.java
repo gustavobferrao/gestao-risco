@@ -12,15 +12,17 @@ import br.com.gestaorisco.api.model.AvisoSeguro;
 
 public interface AvisoSeguroRepository extends JpaRepository<AvisoSeguro, Integer> {
 
-    // Último aviso do morador a partir de um horário (o aviso vale por um tempo).
-    Optional<AvisoSeguro> findFirstByUsuarioIdAndDataHoraAfterOrderByDataHoraDesc(Integer usuarioId, LocalDateTime desde);
+    // Último aviso do morador (da simulação ou real) a partir de um horário (o aviso vale por um tempo).
+    Optional<AvisoSeguro> findFirstByUsuarioIdAndSimulacaoAndDataHoraAfterOrderByDataHoraDesc(
+            Integer usuarioId, boolean simulacao, LocalDateTime desde);
 
-    // Avisos da cidade a partir de um horário, mais recentes primeiro.
+    // Avisos da cidade a partir de um horário (só os da simulação ou só os reais), mais recentes primeiro.
     @Query("""
         select a from AvisoSeguro a
         join a.localidade l
-        where l.codigoIbge = :ibge and a.dataHora > :desde
+        where l.codigoIbge = :ibge and a.dataHora > :desde and a.simulacao = :simulacao
         order by a.dataHora desc
         """)
-    List<AvisoSeguro> daCidade(@Param("ibge") String ibge, @Param("desde") LocalDateTime desde);
+    List<AvisoSeguro> daCidade(@Param("ibge") String ibge, @Param("desde") LocalDateTime desde,
+                               @Param("simulacao") boolean simulacao);
 }

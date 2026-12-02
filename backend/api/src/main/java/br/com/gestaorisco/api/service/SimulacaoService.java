@@ -73,6 +73,11 @@ public class SimulacaoService {
         return ativa && usuarioId != null && usuarioService.buscar(usuarioId).isModoSimulacao();
     }
 
+    /** Mesmo que {@link #emSimulacao(Integer)}, para quem já tem o usuário carregado. */
+    public boolean estaNaSimulacao(Usuario usuario) {
+        return ativa && usuario != null && usuario.isModoSimulacao();
+    }
+
     /** Entra na simulação. Só vale com a simulação ativa. */
     @Transactional
     public UsuarioResponse entrar(Integer usuarioId) {

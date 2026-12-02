@@ -9,6 +9,8 @@
 --   - area_risco.simulacao: área do exercício (a faculdade). Quem está na
 --     simulação (morador ou agente) só vê essas áreas e os alertas delas;
 --     quem está fora nunca as vê.
+--   - pedido_ajuda.simulacao e aviso_seguro.simulacao: SOS e "estou seguro"
+--     feitos durante a simulação. Só aparecem para quem está nela.
 --
 -- Roda igual no MySQL (local) e no TiDB Cloud (produção). Rode uma vez só,
 -- e no TiDB ANTES do deploy da API (a produção usa JPA_DDL_AUTO=none).
@@ -39,6 +41,17 @@ SELECT l.id_localidade, 'Faculdade (simulação)', 0,
        -23.550651, -46.633382, TRUE
   FROM localidade l
  WHERE l.codigo_ibge = '3550308';
+
+-- ---------------------------------------------------------------------
+-- SOS e "estou seguro" do exercício: separados dos reais
+-- ---------------------------------------------------------------------
+ALTER TABLE pedido_ajuda
+    ADD COLUMN simulacao BOOLEAN NOT NULL DEFAULT FALSE
+        COMMENT 'Pedido feito durante a simulação do simpósio';
+
+ALTER TABLE aviso_seguro
+    ADD COLUMN simulacao BOOLEAN NOT NULL DEFAULT FALSE
+        COMMENT 'Aviso feito durante a simulação do simpósio';
 
 -- Conferência
 SELECT id_area_risco, nome, latitude, longitude, simulacao FROM area_risco WHERE simulacao = TRUE;

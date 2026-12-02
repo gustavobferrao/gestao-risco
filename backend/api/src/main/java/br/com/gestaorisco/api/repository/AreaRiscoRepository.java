@@ -45,10 +45,12 @@ order by a.nome""")
                 from area_risco a
                 where a.latitude is not null
                 and a.longitude is not null
+                and a.simulacao = :simulacao
             ) d
             where d.distanciaM <= :raioKm * 1000
             order by d.distanciaM
             limit 1
             """)
-    Optional<Integer> maisProxima(double lat, double lng, double raioKm);
+    // simulacao: procura só entre as áreas da simulação (ou só entre as reais).
+    Optional<Integer> maisProxima(double lat, double lng, double raioKm, boolean simulacao);
 }

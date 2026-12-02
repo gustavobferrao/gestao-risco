@@ -73,6 +73,10 @@ public class PedidoAjuda {
     @Column(name = "longitude", precision = 9, scale = 6)
     private BigDecimal longitude;
 
+    /** Feito durante a simulação do simpósio: só aparece para quem está nela (script 14). */
+    @Column(name = "simulacao", nullable = false, columnDefinition = "BOOLEAN")
+    private boolean simulacao;
+
     @PrePersist
     void prePersist() {
         if (dataHoraSolicitacao == null) {

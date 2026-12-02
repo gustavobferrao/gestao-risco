@@ -54,6 +54,10 @@ public class AvisoSeguro {
     @Column(name = "data_hora", nullable = false)
     private LocalDateTime dataHora;
 
+    /** Feito durante a simulação do simpósio: só aparece para quem está nela (script 14). */
+    @Column(name = "simulacao", nullable = false, columnDefinition = "BOOLEAN")
+    private boolean simulacao;
+
     @PrePersist
     void antesDeSalvar() {
         if (dataHora == null) dataHora = LocalDateTime.now();
