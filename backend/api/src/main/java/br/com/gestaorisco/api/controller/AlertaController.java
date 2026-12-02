@@ -8,6 +8,7 @@ import br.com.gestaorisco.api.dto.request.AlterarStatusRequest;
 import br.com.gestaorisco.api.dto.response.AlertaResponse;
 import br.com.gestaorisco.api.model.enums.StatusAlerta;
 import br.com.gestaorisco.api.service.AlertaService;
+import br.com.gestaorisco.api.service.SimulacaoService;
 import br.com.gestaorisco.api.security.UsuarioLogado;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,11 +32,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 public class AlertaController {
     
     private final AlertaService alertaService;
+    private final SimulacaoService simulacaoService;
 
     @GetMapping
     public List<AlertaResponse> listar(@RequestParam(required = false) StatusAlerta status,
-                                        @RequestParam(required = false) Integer areaId){
-        return alertaService.listar(status, areaId);
+                                        @RequestParam(required = false) Integer areaId,
+                                        @UsuarioLogado(obrigatorio = false) Integer usuarioId){
+        return alertaService.listar(status, areaId, simulacaoService.emSimulacao(usuarioId));
     }
     
     @PostMapping

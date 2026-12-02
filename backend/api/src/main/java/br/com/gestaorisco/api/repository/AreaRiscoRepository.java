@@ -13,14 +13,19 @@ import br.com.gestaorisco.api.model.enums.Zona;
 
 public interface AreaRiscoRepository extends JpaRepository<AreaRisco, Integer> {
 
-    // Filtra áreas por localidade, nível de risco e zona (parâmetros nulos são ignorados), ordenadas por nome.
+    // Filtra áreas por localidade, nível de risco, zona e simulação (parâmetros nulos são ignorados), ordenadas por nome.
     @Query("""
     select a from AreaRisco a join fetch a.localidade
     where (:localidadeId is null or a.localidade.id = :localidadeId )
     and (:nivelRisco is null or a.nivelRisco = :nivelRisco)
     and (:zona is null or a.zona = :zona)
+    and (:simulacao is null or a.simulacao = :simulacao)
 order by a.nome""")
-    List<AreaRisco> filtrar(Integer localidadeId, NivelRisco nivelRisco, Zona zona);
+    List<AreaRisco> filtrar(Integer localidadeId, NivelRisco nivelRisco, Zona zona, Boolean simulacao);
+
+    default List<AreaRisco> filtrar(Integer localidadeId, NivelRisco nivelRisco, Zona zona) {
+        return filtrar(localidadeId, nivelRisco, zona, null);
+    }
 
     // Busca uma área pelo id já carregando localidade e endereços.
     @EntityGraph (attributePaths={"localidade", "enderecos"})

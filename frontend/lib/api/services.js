@@ -69,6 +69,24 @@ export const authService = {
   },
 }
 
+/** Simulação do simpósio: o participante passa a "estar" no local da simulação (a faculdade). */
+export const simulacaoService = {
+  /** { ativa, local, latitude, longitude, codigoIbge, cidade, uf }; desligada, só ativa = false */
+  configuracao({ signal } = {}) {
+    return api('/api/simulacao', { signal })
+  },
+
+  /** Entra na simulação; devolve o usuário com modoSimulacao = true. */
+  entrar() {
+    return api('/api/simulacao/participacao', { metodo: 'PUT' })
+  },
+
+  /** Sai da simulação; devolve o usuário com modoSimulacao = false. */
+  sair() {
+    return api('/api/simulacao/participacao', { metodo: 'DELETE' })
+  },
+}
+
 export const agentesService = {
   /** Só um agente logado pode chamar; o novo agente entra no órgão de quem cadastrou. */
   cadastrar(dados) {

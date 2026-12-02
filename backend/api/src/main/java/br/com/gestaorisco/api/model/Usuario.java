@@ -57,6 +57,10 @@ public class Usuario {
     @Column(name = "perfil", nullable = false, length = 10)
     private Perfil perfil = Perfil.CIDADAO;
 
+    /** Participando da simulação do simpósio agora: a posição passa a ser a da faculdade (script 14). */
+    @Column(name = "modo_simulacao", nullable = false, columnDefinition = "BOOLEAN")
+    private boolean modoSimulacao;
+
     /** Obrigatório quando o perfil é AGENTE (regra validada no service). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "fk_id_orgao")

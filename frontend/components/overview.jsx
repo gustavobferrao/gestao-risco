@@ -38,6 +38,7 @@ export function Overview({
   onSeguro,
   onDesfazerSeguro,
   onVerChamado,
+  caixaSimulacao, // caixa "Entrar na simulação" (só aparece com a simulação ativa)
 }) {
   const { t } = usePrefs()
   const ativos = alertas.filter((a) => a.status === 'ativo')
@@ -104,7 +105,7 @@ export function Overview({
         <div className="order-2 lg:order-none lg:col-span-2">
           <RiskMap titulo="Mapa de riscos" abrigos={abrigos} posicao={localizacao.coords} onVerArea={onVerArea} />
         </div>
-        <div className="order-1 lg:order-none">
+        <div className="order-1 flex flex-col gap-5 lg:order-none">
           <AlertList
             alertas={alertas}
             carregando={carregandoAlertas}
@@ -112,6 +113,7 @@ export function Overview({
             onTentarNovamente={alertasReq.recarregar}
             onVerArea={onVerArea}
           />
+          {caixaSimulacao}
         </div>
       </div>
     </div>

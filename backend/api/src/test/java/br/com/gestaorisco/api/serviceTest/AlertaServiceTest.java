@@ -95,32 +95,32 @@ class AlertaServiceTest {
     // repassa os filtros ao repository e converte os alertas para response
     @Test
     void listar_repassaFiltrosEConverte(){
-        when(alertaRepository.filtrar(StatusAlerta.ATIVO, 5))
+        when(alertaRepository.filtrar(StatusAlerta.ATIVO, 5, false))
             .thenReturn(List.of(alerta(StatusAlerta.ATIVO, orgao(1))));
 
-        List<AlertaResponse> resp = service.listar(StatusAlerta.ATIVO, 5);
+        List<AlertaResponse> resp = service.listar(StatusAlerta.ATIVO, 5, false);
 
         assertThat(resp).hasSize(1);
         assertThat(resp.get(0).status()).isEqualTo(StatusAlerta.ATIVO);
         assertThat(resp.get(0).orgaoId()).isEqualTo(1);
-        verify(alertaRepository).filtrar(StatusAlerta.ATIVO, 5);
+        verify(alertaRepository).filtrar(StatusAlerta.ATIVO, 5, false);
     }
 
     // filtros nulos são repassados como nulos (sem filtro) ao repository
     @Test
     void listar_semFiltros_repassaNulos(){
-        when(alertaRepository.filtrar(null, null)).thenReturn(List.of());
+        when(alertaRepository.filtrar(null, null, false)).thenReturn(List.of());
 
-        assertThat(service.listar(null, null)).isEmpty();
-        verify(alertaRepository).filtrar(null, null);
+        assertThat(service.listar(null, null, false)).isEmpty();
+        verify(alertaRepository).filtrar(null, null, false);
     }
 
     // listar é público: não exige agente
     @Test
     void listar_naoConsultaUsuario(){
-        when(alertaRepository.filtrar(any(), any())).thenReturn(List.of());
+        when(alertaRepository.filtrar(any(), any(), anyBoolean())).thenReturn(List.of());
 
-        service.listar(StatusAlerta.ENCERRADO, null);
+        service.listar(StatusAlerta.ENCERRADO, null, false);
 
         verifyNoInteractions(usuarioService);
     }
@@ -217,6 +217,60 @@ class AlertaServiceTest {
         assertThatThrownBy(() -> service.emitir(req, 1))
             .isInstanceOf(RegraNegocioException.class)
             .hasMessageContaining("[3, 9]");
+        verify(alertaRepository, never()).save(any());
+    }
+
+    // quem está na simulação vê só os alertas dela: o filtro chega ao repository
+    @Test
+    void listar_emSimulacao_filtraAlertasDaSimulacao(){
+        when(alertaRepository.filtrar(null, null, true)).thenReturn(List.of());
+
+        service.listar(null, null, true);
+
+        verify(alertaRepository).filtrar(null, null, true);
+    }
+
+    // agente no modo simulação emite para a área da simulação
+    @Test
+    void emitir_agenteEmSimulacao_areaDaSimulacao_salva(){
+        Usuario agente = agente(orgao(3));
+        agente.setModoSimulacao(true);
+        AreaRisco faculdade = area(15, "Faculdade (simulação)");
+        faculdade.setSimulacao(true);
+        when(usuarioService.exigirAgente(1)).thenReturn(agente);
+        when(areaRiscoRepository.findAllById(Set.of(15))).thenReturn(List.of(faculdade));
+        saveDevolveArgumento();
+
+        service.emitir(new AlertaRequest("Alagamento", Severidade.CRITICO, Set.of(15)), 1);
+
+        verify(alertaRepository).save(any());
+    }
+
+    // agente no modo simulação não alerta área real
+    @Test
+    void emitir_agenteEmSimulacao_areaReal_lancaRegraNegocio(){
+        Usuario agente = agente(orgao(3));
+        agente.setModoSimulacao(true);
+        when(usuarioService.exigirAgente(1)).thenReturn(agente);
+        when(areaRiscoRepository.findAllById(Set.of(5))).thenReturn(List.of(area(5, "Morro A")));
+
+        assertThatThrownBy(() -> service.emitir(new AlertaRequest("Chuva forte", Severidade.ALTO, Set.of(5)), 1))
+            .isInstanceOf(RegraNegocioException.class)
+            .hasMessageContaining("modo simulação");
+        verify(alertaRepository, never()).save(any());
+    }
+
+    // agente fora da simulação não alerta a área da simulação
+    @Test
+    void emitir_agenteForaDaSimulacao_areaDaSimulacao_lancaRegraNegocio(){
+        AreaRisco faculdade = area(15, "Faculdade (simulação)");
+        faculdade.setSimulacao(true);
+        when(usuarioService.exigirAgente(1)).thenReturn(agente(orgao(3)));
+        when(areaRiscoRepository.findAllById(Set.of(15))).thenReturn(List.of(faculdade));
+
+        assertThatThrownBy(() -> service.emitir(new AlertaRequest("Alagamento", Severidade.ALTO, Set.of(15)), 1))
+            .isInstanceOf(RegraNegocioException.class)
+            .hasMessageContaining("Áreas da simulação");
         verify(alertaRepository, never()).save(any());
     }
 

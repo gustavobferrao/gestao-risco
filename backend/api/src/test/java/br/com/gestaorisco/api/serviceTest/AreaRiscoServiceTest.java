@@ -119,9 +119,9 @@ class AreaRiscoServiceTest {
     @Test
     void listar_juntaContagemDeAlertasAtivos(){
         when(alertaRepository.contarAtivosPorArea()).thenReturn(List.of(contagem(5, 3L)));
-        when(areaRiscoRepository.filtrar(1, NivelRisco.ALTO, Zona.URBANA)).thenReturn(List.of(area(5)));
+        when(areaRiscoRepository.filtrar(1, NivelRisco.ALTO, Zona.URBANA, false)).thenReturn(List.of(area(5)));
 
-        List<AreaRiscoResumoResponse> resp = service.listar(1, NivelRisco.ALTO, Zona.URBANA);
+        List<AreaRiscoResumoResponse> resp = service.listar(1, NivelRisco.ALTO, Zona.URBANA, false);
 
         assertThat(resp).hasSize(1);
         assertThat(resp.get(0).id()).isEqualTo(5);
@@ -133,9 +133,9 @@ class AreaRiscoServiceTest {
     @Test
     void listar_areaSemAlertas_recebeZero(){
         when(alertaRepository.contarAtivosPorArea()).thenReturn(List.of(contagem(5, 2L)));
-        when(areaRiscoRepository.filtrar(null, null, null)).thenReturn(List.of(area(5), area(6)));
+        when(areaRiscoRepository.filtrar(null, null, null, false)).thenReturn(List.of(area(5), area(6)));
 
-        List<AreaRiscoResumoResponse> resp = service.listar(null, null, null);
+        List<AreaRiscoResumoResponse> resp = service.listar(null, null, null, false);
 
         assertThat(resp).extracting(AreaRiscoResumoResponse::id, AreaRiscoResumoResponse::alertasAtivos)
             .containsExactly(tuple(5, 2L), tuple(6, 0L));
@@ -145,9 +145,9 @@ class AreaRiscoServiceTest {
     @Test
     void listar_semAreas_retornaVazio(){
         when(alertaRepository.contarAtivosPorArea()).thenReturn(List.of());
-        when(areaRiscoRepository.filtrar(any(), any(), any())).thenReturn(List.of());
+        when(areaRiscoRepository.filtrar(any(), any(), any(), anyBoolean())).thenReturn(List.of());
 
-        assertThat(service.listar(null, null, null)).isEmpty();
+        assertThat(service.listar(null, null, null, false)).isEmpty();
     }
 
     // ===================== detalhar =====================

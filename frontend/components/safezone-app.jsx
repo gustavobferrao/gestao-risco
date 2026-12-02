@@ -10,11 +10,19 @@ import { MapPage } from '@/components/map-page'
 import { Navbar } from '@/components/navbar'
 import { Overview } from '@/components/overview'
 import { PreferencesPage } from '@/components/preferences-page'
+import { SimulacaoCaixa } from '@/components/simulacao-caixa'
+import { useSimulacao } from '@/lib/use-simulacao'
 import { SOSButton } from '@/components/sos-button'
 import { SignupFlow } from '@/components/signup/signup-flow'
 import { resumoPets } from '@/components/pet-toggle-fields'
 import { areaDoAlertaMaisGrave, medirAPartirDe } from '@/lib/api/adapters'
-import { abrigosService, alertasService, avisosSeguroService, enderecoService, pedidosService } from '@/lib/api/services'
+import {
+  abrigosService,
+  alertasService,
+  avisosSeguroService,
+  enderecoService,
+  pedidosService,
+} from '@/lib/api/services'
 import { useApi } from '@/lib/api/use-api'
 import { useAuth } from '@/lib/auth-context'
 import { useDetalheArea } from '@/lib/use-detalhe-area'
@@ -53,12 +61,16 @@ function Dashboard({ onLogout }) {
   const { usuario } = useAuth()
   const { foiDispensado, dispensar } = useAlertasDispensados(usuario?.id)
 
+  // simulação do simpósio: a caixa só aparece com ela ativa na API.
+  // No modo, o participante "está" no local da simulação (o endereço real não muda).
+  const { simulacao, emSimulacao, entrar: entrarSimulacao, sair: sairSimulacao } = useSimulacao()
+
   // endereço do cadastro: define a cidade de referência (as distâncias partem do centro dela).
   // undefined enquanto carrega; null se o usuário não informou (ou se a busca falhou).
   const enderecoReq = useApi((signal) => enderecoService.buscar({ signal }), [])
   const endereco = enderecoReq.carregando && enderecoReq.dados === null ? undefined : (enderecoReq.dados ?? null)
 
-  const localizacao = useLocalizacao({ endereco })
+  const localizacao = useLocalizacao({ endereco, simulacao: emSimulacao ? simulacao : null })
   const ibge = localizacao.cidade?.codigoIbge
   const semLocal = localizacao.origem === 'sem-local'
 
@@ -111,12 +123,17 @@ function Dashboard({ onLogout }) {
     [alertasReq.dados, ibge],
   )
 
-  // Com alerta ativo na cidade, os abrigos são medidos a partir da área do alerta
-  // mais grave (é de lá que o morador sai); sem alerta, a partir do centro.
-  const abrigos = useMemo(
-    () => medirAPartirDe(abrigosReq.dados ?? [], areaDoAlertaMaisGrave(alertas, ibge)),
-    [abrigosReq.dados, alertas, ibge],
-  )
+  // Na simulação, os abrigos são medidos a partir do local da simulação (a faculdade).
+  // Fora dela, com alerta ativo na cidade, a partir da área do alerta mais grave
+  // (é de lá que o morador sai); sem alerta, a partir do centro.
+  const coordsSimulacao = emSimulacao ? localizacao.coords : null
+  const localSimulacao = emSimulacao ? localizacao.local : null
+  const abrigos = useMemo(() => {
+    const referencia = coordsSimulacao
+      ? { coords: coordsSimulacao, nome: localSimulacao }
+      : areaDoAlertaMaisGrave(alertas, ibge)
+    return medirAPartirDe(abrigosReq.dados ?? [], referencia)
+  }, [abrigosReq.dados, alertas, ibge, coordsSimulacao, localSimulacao])
 
   const alertaCritico = alertas.find((a) => a.status === 'ativo' && a.nivel_severidade === 'critico')
   const abrigo = abrigos.find((a) => a.recomendado)
@@ -216,6 +233,14 @@ function Dashboard({ onLogout }) {
             onSeguro={seguroNoAlerta}
             onDesfazerSeguro={desfazerSeguro}
             onVerChamado={() => navegar('claim')}
+            caixaSimulacao={
+              <SimulacaoCaixa
+                simulacao={simulacao}
+                emSimulacao={emSimulacao}
+                onEntrar={entrarSimulacao}
+                onSair={sairSimulacao}
+              />
+            }
           />
         )}
         {view === 'map' && (
@@ -275,9 +300,11 @@ export function SafeZoneApp() {
   // ainda lendo a sessão salva: não mostra o login por um instante à toa
   if (!pronto) return <div className="min-h-screen bg-bg" aria-busy="true" />
 
-  // a tela é decidida pelo perfil que veio do banco
-  if (usuario?.agente) return <AgentApp onLogout={sairDaConta} />
-  if (usuario) return <Dashboard onLogout={sairDaConta} />
+  // a tela é decidida pelo perfil que veio do banco. Entrar ou sair da simulação
+  // remonta o app (key): alertas e áreas são recarregados do "mundo" certo.
+  const mundo = usuario?.modoSimulacao ? 'simulacao' : 'real'
+  if (usuario?.agente) return <AgentApp key={mundo} onLogout={sairDaConta} />
+  if (usuario) return <Dashboard key={mundo} onLogout={sairDaConta} />
 
   if (telaPublica === 'signup') {
     return (

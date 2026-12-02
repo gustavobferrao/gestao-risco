@@ -34,7 +34,7 @@ class AgenteControllerTest {
             """;
 
     private static final UsuarioResponse AGENTE = new UsuarioResponse(
-            20, "Paulo Agente", "paulo@defesacivil.sp.gov.br", "11987654321", Perfil.AGENTE, 1, "Defesa Civil", "3550308");
+            20, "Paulo Agente", "paulo@defesacivil.sp.gov.br", "11987654321", Perfil.AGENTE, 1, "Defesa Civil", "3550308", false);
 
     // 1) agente cadastra agente: 201, perfil AGENTE e órgão de quem cadastrou
     @Test

@@ -9,10 +9,13 @@ import java.lang.annotation.Target;
 /**
  * Id do usuário logado, tirado do token do SafeZone (claim sub).
  * Uso no controller: {@code @UsuarioLogado Integer usuarioId}.
- * Só vale em rotas autenticadas (SecurityConfig).
+ * Em rotas públicas, use {@code @UsuarioLogado(obrigatorio = false)}: chega null sem token.
  */
 @Target(ElementType.PARAMETER)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 public @interface UsuarioLogado {
+
+    /** false: sem token, o parâmetro chega null em vez de dar 401. */
+    boolean obrigatorio() default true;
 }

@@ -66,6 +66,10 @@ public class AreaRisco {
     @Column(name = "longitude", precision = 9, scale = 6)
     private BigDecimal longitude;
 
+    /** Área do exercício do simpósio (a faculdade): só aparece para quem está na simulação (script 14). */
+    @Column(name = "simulacao", nullable = false, columnDefinition = "BOOLEAN")
+    private boolean simulacao;
+
     @OneToMany(mappedBy = "areaRisco", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<EnderecoAreaRisco> enderecos = new ArrayList<>();
 

@@ -27,6 +27,7 @@ export function AgentDashboard({
   onNovoAlerta,
   onVerAlertas,
   onVerAbrigos,
+  caixaSimulacao, // caixa "Entrar na simulação" (só aparece com a simulação ativa)
 }) {
   const { usuario } = useAuth()
   const ativos = alertas.filter((a) => a.status === 'ativo').length
@@ -66,6 +67,8 @@ export function AgentDashboard({
           Emitir novo alerta
         </button>
       </div>
+
+      {caixaSimulacao}
 
       <div className="grid gap-3 md:grid-cols-3">
         <MetricCard

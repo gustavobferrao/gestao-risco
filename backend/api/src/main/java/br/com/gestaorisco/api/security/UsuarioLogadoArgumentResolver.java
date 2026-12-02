@@ -24,8 +24,12 @@ public class UsuarioLogadoArgumentResolver implements HandlerMethodArgumentResol
     public Integer resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
                                    NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (!(auth instanceof JwtAuthenticationToken token))
+        if (!(auth instanceof JwtAuthenticationToken token)) {
+            UsuarioLogado anotacao = parameter.getParameterAnnotation(UsuarioLogado.class);
+            if (anotacao != null && !anotacao.obrigatorio())
+                return null; // rota pública sem token
             throw new CredenciaisInvalidasException("Sessão inválida ou expirada. Entre novamente.");
+        }
         try {
             return Integer.valueOf(token.getName()); // getName() = claim sub
         } catch (NumberFormatException e) {

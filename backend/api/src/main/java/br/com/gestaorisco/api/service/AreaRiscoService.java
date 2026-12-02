@@ -40,11 +40,12 @@ public class AreaRiscoService {
     private final EventoClimaticoRepository eventoClimaticoRepository;
     private final UsuarioService usuarioService;
 
-    public List<AreaRiscoResumoResponse> listar(Integer localidadeId, NivelRisco nivel, Zona zona){
+    /** simulacao: quem está na simulação vê só as áreas dela; quem está fora, só as reais. */
+    public List<AreaRiscoResumoResponse> listar(Integer localidadeId, NivelRisco nivel, Zona zona, boolean simulacao){
         Map<Integer, Long> ativosPorArea = alertaRepository.contarAtivosPorArea().stream()
             .collect(Collectors.toMap(ContagemAlertasView::getAreaId, ContagemAlertasView::getTotal));
         
-        return areaRiscoRepository.filtrar(localidadeId, nivel, zona).stream()
+        return areaRiscoRepository.filtrar(localidadeId, nivel, zona, simulacao).stream()
             .map(a -> AreaRiscoResumoResponse.from(a, ativosPorArea.getOrDefault(a.getId(), 0L)))
             .toList();
     }

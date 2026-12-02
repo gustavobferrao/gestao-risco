@@ -42,3 +42,13 @@ app:
   google:
     # ID do cliente OAuth (Google Cloud). Vazio = login com Google desligado.
     client-id: ${GOOGLE_CLIENT_ID:}
+
+  simulacao:
+    # Simulação do simpósio. Desligada, o botão "Entrar na simulação" some do app.
+    ativa: ${SIMULACAO_ATIVA:false}
+    # Onde o participante "está" (nome mostrado no app e ponto de partida das distâncias)
+    local: ${SIMULACAO_LOCAL:Faculdade}
+    # Cidade (código IBGE, precisa ser atendida). Sem lat/lng, usa o centro da cidade.
+    codigo-ibge: ${SIMULACAO_CODIGO_IBGE:3550308}
+    latitude: ${SIMULACAO_LAT:}
+    longitude: ${SIMULACAO_LNG:}

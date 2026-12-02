@@ -33,6 +33,7 @@ function paraSessao(u) {
     orgaoCodigoIbge: u.orgaoCodigoIbge ?? null, // cidade do órgão (região do agente)
     iniciais: iniciaisDe(u.nome),
     agente: u.perfil === 'AGENTE',
+    modoSimulacao: Boolean(u.modoSimulacao), // entrou na simulação do simpósio
   }
 }
 
@@ -99,14 +100,27 @@ export function AuthProvider({ children }) {
     [iniciarSessao],
   )
 
+  // dados do usuário mudaram na API (ex.: entrou/saiu da simulação): mantém o token
+  const atualizarUsuario = useCallback((dadosApi) => {
+    const usuarioSessao = paraSessao(dadosApi)
+    try {
+      const salvo = JSON.parse(localStorage.getItem(CHAVE_STORAGE))
+      if (salvo?.token) localStorage.setItem(CHAVE_STORAGE, JSON.stringify({ ...salvo, usuario: usuarioSessao }))
+    } catch {
+      // sem armazenamento: vale só nesta visita
+    }
+    setUsuario(usuarioSessao)
+    return usuarioSessao
+  }, [])
+
   const entrarComGoogle = useCallback(
     async (idToken) => iniciarSessao(await authService.google(idToken)),
     [iniciarSessao],
   )
 
   const valor = useMemo(
-    () => ({ usuario, pronto, entrar, entrarComGoogle, iniciarSessao, sair }),
-    [usuario, pronto, entrar, entrarComGoogle, iniciarSessao, sair],
+    () => ({ usuario, pronto, entrar, entrarComGoogle, iniciarSessao, atualizarUsuario, sair }),
+    [usuario, pronto, entrar, entrarComGoogle, iniciarSessao, atualizarUsuario, sair],
   )
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>

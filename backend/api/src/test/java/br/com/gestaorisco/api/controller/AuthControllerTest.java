@@ -38,7 +38,7 @@ class AuthControllerTest {
             """;
 
     private static final UsuarioResponse CIDADAO = new UsuarioResponse(
-            7, "Maria Silva", "maria@exemplo.com", "11987654321", Perfil.CIDADAO, null, null, null);
+            7, "Maria Silva", "maria@exemplo.com", "11987654321", Perfil.CIDADAO, null, null, null, false);
 
     private static final SessaoResponse SESSAO = new SessaoResponse("token.de.teste", CIDADAO);
 

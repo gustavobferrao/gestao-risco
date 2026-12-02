@@ -23,6 +23,7 @@ import br.com.gestaorisco.api.exception.RegraNegocioException;
 import br.com.gestaorisco.api.model.enums.Severidade;
 import br.com.gestaorisco.api.model.enums.StatusAlerta;
 import br.com.gestaorisco.api.service.AlertaService;
+import br.com.gestaorisco.api.service.SimulacaoService;
 import org.springframework.context.annotation.Import;
 import br.com.gestaorisco.api.config.SecurityConfig;
 
@@ -32,6 +33,7 @@ class AlertaControllerTest {
     
     @Autowired MockMvcTester mvc;
     @MockitoBean AlertaService alertaService;
+    @MockitoBean SimulacaoService simulacaoService;
 
     private static final String BODY_VALIDO = """
 {"tipo": "Risco de deslizamento", "nivelSeveridade": "CRITICO", "areasRiscoIds": [1,3]}
@@ -202,10 +204,32 @@ void emitir_valido_retorna201(){
             .hasStatus(HttpStatus.FORBIDDEN);
     }
 
+    // listar com token: o filtro da simulação vem do usuário do token
+    @Test
+    void listar_comTokenEmSimulacao_filtraAlertasDaSimulacao() {
+        when(simulacaoService.emSimulacao(7)).thenReturn(true);
+        when(alertaService.listar(null, null, true)).thenReturn(List.of());
+
+        assertThat(mvc.get().uri("/api/alertas").with(logado(7))).hasStatus(HttpStatus.OK);
+
+        verify(alertaService).listar(null, null, true);
+    }
+
+    // listar sem token: usuário nulo, nunca vê alertas da simulação
+    @Test
+    void listar_semToken_naoVeSimulacao() {
+        when(alertaService.listar(null, null, false)).thenReturn(List.of());
+
+        assertThat(mvc.get().uri("/api/alertas")).hasStatus(HttpStatus.OK);
+
+        verify(simulacaoService).emSimulacao(null);
+        verify(alertaService).listar(null, null, false);
+    }
+
     // listar alertas é público (o app mostra antes do login); emitir exige token
     @Test
     void listarSemToken_200_emitirSemToken_401() {
-        when(alertaService.listar(any(), any())).thenReturn(List.of());
+        when(alertaService.listar(any(), any(), anyBoolean())).thenReturn(List.of());
 
         assertThat(mvc.get().uri("/api/alertas")).hasStatus(HttpStatus.OK);
         assertThat(mvc.post().uri("/api/alertas")
