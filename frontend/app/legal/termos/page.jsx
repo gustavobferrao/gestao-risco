@@ -33,7 +33,7 @@ export default function TermosUsoPage() {
           Versão {VERSAO_DOCUMENTOS}, em vigor desde {VIGENCIA_DOCUMENTOS}.
         </p>
         <p className="mt-4 text-lg leading-relaxed">
-          Estes termos são o acordo entre você e <Dado>{CONTROLADOR.nome}</Dado> (CNPJ <Dado>{CONTROLADOR.cnpj}</Dado>),
+          Estes termos são o acordo entre você e <Dado>{CONTROLADOR.nome}</Dado>,
           responsável pelo SafeZone. Leia com atenção: eles dizem o que o serviço faz, o que não faz e o que esperamos de
           quem usa.
         </p>

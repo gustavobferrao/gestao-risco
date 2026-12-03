@@ -114,12 +114,11 @@ export default function PoliticaPrivacidadePage() {
 
       <Secao id="quem-somos" titulo="1. Quem cuida dos seus dados">
         <p>
-          O controlador dos dados, quem decide como eles são tratados, é <Dado>{CONTROLADOR.nome}</Dado>, CNPJ{' '}
-          <Dado>{CONTROLADOR.cnpj}</Dado>, com sede em <Dado>{CONTROLADOR.endereco}</Dado>.
+          O controlador dos dados, quem decide como eles são tratados, é <Dado>{CONTROLADOR.nome}</Dado>, com endereço em <Dado>{CONTROLADOR.endereco}</Dado>.
         </p>
         <p>
-          O encarregado pelo tratamento de dados pessoais (DPO) é <Dado>{CONTROLADOR.encarregadoNome}</Dado>, que
-          atende pelo e-mail <Dado>{CONTROLADOR.encarregadoEmail}</Dado>.
+          Os encarregados pelo tratamento de dados pessoais (DPO) são <Dado>{CONTROLADOR.encarregadoNome}</Dado>, que
+          atendem pelo e-mail <Dado>{CONTROLADOR.encarregadoEmail}</Dado>.
         </p>
         <p>
           Quando um órgão público, como a Defesa Civil do seu município, usa o SafeZone para atender a população, ele
