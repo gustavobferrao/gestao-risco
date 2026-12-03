@@ -7,11 +7,11 @@
 --
 --   AGENTE (administrador; virou agente no 03_ajustes_mvp.sql, órgão 1)
 --     e-mail: ana.souza@example.com
---     senha:  Agente@Teste2026
+--     senha:  xxxxxxxx
 --
 --   CIDADÃO
 --     e-mail: carla.ribeiro@example.com
---     senha:  Cidadao@Teste2026
+--     senha:  xxxxxxx
 --
 -- O agente é o "primeiro administrador": depois de entrar, ele cadastra
 -- outros agentes pela aba Equipe do painel (POST /api/agentes).
