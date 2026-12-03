@@ -14,6 +14,7 @@ import { SimulacaoCaixa } from '@/components/simulacao-caixa'
 import { useSimulacao } from '@/lib/use-simulacao'
 import { SOSButton } from '@/components/sos-button'
 import { SignupFlow } from '@/components/signup/signup-flow'
+import { RecuperarSenha } from '@/components/seguranca/recuperar-senha'
 import { resumoPets } from '@/components/pet-toggle-fields'
 import { areaDoAlertaMaisGrave, medirAPartirDe } from '@/lib/api/adapters'
 import {
@@ -310,7 +311,7 @@ function Dashboard({ onLogout }) {
 
 export function SafeZoneApp() {
   const { usuario, pronto, sair } = useAuth()
-  // só para quem não está logado: tela de login ou de cadastro
+  // só para quem não está logado: tela de login, de cadastro ou de senha esquecida
   const [telaPublica, setTelaPublica] = useState('login')
 
   const irPara = useCallback((tela) => {
@@ -340,5 +341,13 @@ export function SafeZoneApp() {
     )
   }
 
-  return <LoginScreen onCriarConta={() => irPara('signup')} />
+  if (telaPublica === 'recuperar') {
+    return (
+      <main className="flex min-h-screen items-center bg-bg px-4 py-10 text-ink sm:px-6">
+        <RecuperarSenha onVoltarLogin={() => irPara('login')} />
+      </main>
+    )
+  }
+
+  return <LoginScreen onCriarConta={() => irPara('signup')} onEsqueciSenha={() => irPara('recuperar')} />
 }

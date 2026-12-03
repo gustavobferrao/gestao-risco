@@ -6,10 +6,11 @@ import { cn } from '@/lib/utils'
 import { ENDERECO_INICIAL, validarEndereco } from '@/components/endereco/campos-endereco'
 import { StepAccount } from '@/components/signup/step-account'
 import { StepLocation } from '@/components/signup/step-location'
+import { StepSecurity } from '@/components/signup/step-security'
 import { StepReview } from '@/components/signup/step-review'
 import { authService } from '@/lib/api/services'
 import { useAuth } from '@/lib/auth-context'
-import { cpfValido, emailValido, telefoneValido } from '@/lib/masks'
+import { PERGUNTAS_VAZIAS, cpfValido, emailValido, erroSenha, telefoneValido, validarPerguntas } from '@/lib/masks'
 
 // Cadastro público: sempre cria MORADOR (a API define o perfil).
 // Agentes são cadastrados por outro agente, dentro do painel.
@@ -22,12 +23,16 @@ const dadosIniciais = {
   confirma: '',
   aceite: false,
   endereco: ENDERECO_INICIAL,
+  perguntas: PERGUNTAS_VAZIAS,
 }
 
 const PASSO_CONTA = 1
-const PASSO_ENDERECO = 2
-const PASSO_REVISAO = 3
+const PASSO_SEGURANCA = 2
+const PASSO_ENDERECO = 3
+const PASSO_REVISAO = 4
 const CAMPOS_CONTA = new Set(['nome', 'cpf', 'telefone', 'email', 'senha'])
+// mensagens 422 do backend que são sobre as perguntas de segurança
+const ERRO_DE_PERGUNTA = /pergunta|resposta/i
 // mensagens 422 do backend que são sobre o endereço (cidade não atendida, rua, CEP...)
 const ERRO_DE_ENDERECO = /atendida|cep|rua|cidade|endereço/i
 
@@ -38,8 +43,13 @@ function validar(passo, d) {
     if (!cpfValido(d.cpf)) e.cpf = 'CPF inválido. Confira os 11 números.'
     if (!telefoneValido(d.telefone)) e.telefone = 'Telefone inválido. Use DDD e número.'
     if (!emailValido(d.email)) e.email = 'E-mail inválido. Exemplo: nome@email.com'
-    if (d.senha.length < 8) e.senha = 'A senha precisa ter pelo menos 8 caracteres.'
+    const senhaInvalida = erroSenha(d.senha)
+    if (senhaInvalida) e.senha = senhaInvalida
     if (d.confirma !== d.senha || !d.confirma) e.confirma = 'As senhas não são iguais.'
+  }
+  if (passo === PASSO_SEGURANCA) {
+    const { itens } = validarPerguntas(d.perguntas)
+    if (itens) e.perguntas = itens
   }
   if (passo === PASSO_ENDERECO) {
     const erros = validarEndereco(d.endereco)
@@ -61,8 +71,23 @@ function errosDaApi(erro) {
         .filter(([c]) => c.startsWith('endereco.'))
         .map(([c, msg]) => [c.slice('endereco.'.length), msg]),
     )
-    return Object.keys(endereco).length > 0 ? { ...conta, endereco } : conta
+    // "perguntasSeguranca[1].resposta" -> perguntas[1].resposta
+    const perguntas = [{}, {}, {}]
+    let temPergunta = false
+    for (const [c, msg] of Object.entries(erro.campos)) {
+      const m = /^perguntasSeguranca(?:\[(\d)\]\.(pergunta|resposta))?/.exec(c)
+      if (!m) continue
+      temPergunta = true
+      if (m[1] !== undefined) perguntas[Number(m[1])][m[2]] = msg
+    }
+    const resultado = Object.keys(endereco).length > 0 ? { ...conta, endereco } : { ...conta }
+    if (temPergunta) {
+      resultado.perguntas = perguntas
+      if (perguntas.every((p) => Object.keys(p).length === 0)) resultado.perguntasGeral = 'Confira as 3 perguntas de segurança.'
+    }
+    return resultado
   }
+  if (erro.status === 422 && ERRO_DE_PERGUNTA.test(erro.message)) return { perguntasGeral: erro.message }
   if (erro.status === 422 && /e-mail/i.test(erro.message)) return { email: erro.message }
   if (erro.status === 422 && /cpf/i.test(erro.message)) return { cpf: erro.message }
   if ((erro.status === 422 || erro.status === 503) && ERRO_DE_ENDERECO.test(erro.message))
@@ -71,7 +96,7 @@ function errosDaApi(erro) {
 }
 
 function Progresso({ passo }) {
-  const etapas = ['Conta', 'Endereço', 'Revisão']
+  const etapas = ['Conta', 'Segurança', 'Endereço', 'Revisão']
   return (
     <div className="mb-6">
       <p className="mb-2 text-sm font-bold text-ink2">{`Passo ${passo} de ${etapas.length}`}</p>
@@ -125,6 +150,18 @@ export function SignupFlow({ onVoltarLogin }) {
     tocar,
     erroAceite: tentou ? erros.aceite : undefined,
     errosEndereco: tentou || errosServidor.endereco ? (erros.endereco ?? {}) : {},
+    // erros das perguntas aparecem depois de tentar avançar, ou no campo já visitado
+    errosPerguntas: (erros.perguntas ?? []).map((item, i) =>
+      Object.fromEntries(
+        Object.entries(item ?? {}).filter(([campo]) => tentou || tocados[`p${i}.${campo}`] || errosServidor.perguntas),
+      ),
+    ),
+    erroPerguntasGeral: errosServidor.perguntasGeral,
+    setPergunta: (i, campo, valor) => {
+      setDados((d) => ({ ...d, perguntas: d.perguntas.map((p, j) => (j === i ? { ...p, [campo]: valor } : p)) }))
+      setErrosServidor(({ perguntas: _, perguntasGeral: __, ...resto }) => resto)
+    },
+    tocarPergunta: (i, campo) => tocar(`p${i}.${campo}`),
     setEndereco: (patch) => {
       setDados((d) => ({ ...d, endereco: { ...d.endereco, ...patch } }))
       setErrosServidor(({ endereco: _, ...resto }) => resto)
@@ -159,7 +196,10 @@ export function SignupFlow({ onVoltarLogin }) {
       if (Object.keys(porCampo).length > 0) {
         setErrosServidor(porCampo)
         // volta para o passo que tem o campo com erro
-        irPara(Object.keys(porCampo).some((c) => CAMPOS_CONTA.has(c)) ? PASSO_CONTA : PASSO_ENDERECO)
+        const campos = Object.keys(porCampo)
+        if (campos.some((c) => CAMPOS_CONTA.has(c))) irPara(PASSO_CONTA)
+        else if (campos.some((c) => c.startsWith('perguntas'))) irPara(PASSO_SEGURANCA)
+        else irPara(PASSO_ENDERECO)
       } else {
         setErroGeral(erro.message ?? 'Não foi possível criar a conta. Tente novamente.')
       }
@@ -207,8 +247,11 @@ export function SignupFlow({ onVoltarLogin }) {
 
       <div className="rounded-2xl border-2 border-line bg-surface p-4 text-ink sm:p-6">
         {passo === PASSO_CONTA && <StepAccount form={form} />}
+        {passo === PASSO_SEGURANCA && <StepSecurity form={form} />}
         {passo === PASSO_ENDERECO && <StepLocation form={form} />}
-        {passo === PASSO_REVISAO && <StepReview form={form} onEditar={irPara} />}
+        {passo === PASSO_REVISAO && (
+          <StepReview form={form} onEditar={irPara} passos={{ conta: PASSO_CONTA, seguranca: PASSO_SEGURANCA, endereco: PASSO_ENDERECO }} />
+        )}
 
         {erroGeral && (
           <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl border-l-4 border-crit bg-crit-soft p-3 text-base font-bold text-crit-ink">

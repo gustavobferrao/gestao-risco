@@ -25,6 +25,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import br.com.gestaorisco.api.exception.AcessoNegadoException;
 import br.com.gestaorisco.api.exception.CredenciaisInvalidasException;
+import br.com.gestaorisco.api.exception.MuitasTentativasException;
 import br.com.gestaorisco.api.exception.RecursoNaoEncontradoException;
 import br.com.gestaorisco.api.exception.RegraNegocioException;
 import br.com.gestaorisco.api.exception.ServicoExternoIndisponivelException;
@@ -110,6 +111,15 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
             mensagemOuPadrao(e, "Credenciais inválidas, verifique seu login e senha.")
         );
+    }
+
+    // 429: limite de tentativas. Mensagem sempre genérica; Retry-After diz quando tentar de novo.
+    @ExceptionHandler(MuitasTentativasException.class)
+    ResponseEntity<ProblemDetail> muitasTentativas(MuitasTentativasException e){
+        var pd = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, MuitasTentativasException.MENSAGEM);
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header("Retry-After", String.valueOf(e.getSegundosParaLiberar()))
+            .body(pd);
     }
 
     @ExceptionHandler (MethodArgumentNotValidException.class)

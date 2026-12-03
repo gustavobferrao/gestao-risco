@@ -1,8 +1,11 @@
 package br.com.gestaorisco.api.repository;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import br.com.gestaorisco.api.model.Usuario;
 
@@ -19,4 +22,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
 
     // Verifica se já existe usuário com o CPF informado.
     boolean existsByCpf(String cpf);
+
+    // Última troca de senha (nulo se nunca trocou ou se o usuário não existe).
+    @Query("select u.senhaAlteradaEm from Usuario u where u.id = :id")
+    LocalDateTime buscarSenhaAlteradaEm(@Param("id") Integer id);
 }

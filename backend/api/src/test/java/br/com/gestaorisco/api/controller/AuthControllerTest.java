@@ -18,6 +18,11 @@ import br.com.gestaorisco.api.exception.CredenciaisInvalidasException;
 import br.com.gestaorisco.api.exception.RegraNegocioException;
 import br.com.gestaorisco.api.model.enums.Perfil;
 import br.com.gestaorisco.api.service.AuthService;
+import br.com.gestaorisco.api.service.RecuperacaoSenhaService;
+import br.com.gestaorisco.api.dto.response.PerguntasRecuperacaoResponse;
+import br.com.gestaorisco.api.dto.response.RespostasConferidasResponse;
+import br.com.gestaorisco.api.exception.MuitasTentativasException;
+import java.util.List;
 import org.springframework.context.annotation.Import;
 import br.com.gestaorisco.api.config.SecurityConfig;
 
@@ -27,6 +32,7 @@ class AuthControllerTest {
 
     @Autowired MockMvcTester mvc;
     @MockitoBean AuthService authService;
+    @MockitoBean RecuperacaoSenhaService recuperacaoSenhaService;
 
     private static final String CADASTRO_VALIDO = """
             {"nome":"Maria Silva","cpf":"52998224725","telefone":"11987654321",
@@ -171,5 +177,85 @@ class AuthControllerTest {
                     {"idToken":"falso"}
                     """))
             .hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    // ===================== senha esquecida =====================
+
+    @Test
+    void recuperacao_perguntas_retorna200ComAsTres() {
+        when(recuperacaoSenhaService.perguntas("maria@exemplo.com"))
+            .thenReturn(new PerguntasRecuperacaoResponse(List.of("P1?", "P2?", "P3?")));
+
+        assertThat(mvc.post().uri("/api/auth/recuperacao/perguntas")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"maria@exemplo.com\"}"))
+            .hasStatus(HttpStatus.OK)
+            .bodyJson().extractingPath("$.perguntas.length()").isEqualTo(3);
+    }
+
+    @Test
+    void recuperacao_respostasErradas_retorna401Generico() {
+        when(recuperacaoSenhaService.conferir(any(), any()))
+            .thenThrow(new CredenciaisInvalidasException("Não foi possível confirmar as respostas. Confira e tente novamente."));
+
+        assertThat(mvc.post().uri("/api/auth/recuperacao/respostas")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"maria@exemplo.com\",\"respostas\":[\"a\",\"b\",\"c\"]}"))
+            .hasStatus(HttpStatus.UNAUTHORIZED)
+            .bodyJson().extractingPath("$.detail")
+            .isEqualTo("Não foi possível confirmar as respostas. Confira e tente novamente.");
+    }
+
+    @Test
+    void recuperacao_respostasCertas_retornaComprovante() {
+        when(recuperacaoSenhaService.conferir(any(), any())).thenReturn(new RespostasConferidasResponse("comprovante", 10));
+
+        assertThat(mvc.post().uri("/api/auth/recuperacao/respostas")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"maria@exemplo.com\",\"respostas\":[\"a\",\"b\",\"c\"]}"))
+            .hasStatus(HttpStatus.OK)
+            .bodyJson().extractingPath("$.tokenRedefinicao").isEqualTo("comprovante");
+    }
+
+    // menos de 3 respostas: 400 sem chamar o service
+    @Test
+    void recuperacao_duasRespostas_retorna400() {
+        assertThat(mvc.post().uri("/api/auth/recuperacao/respostas")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"maria@exemplo.com\",\"respostas\":[\"a\",\"b\"]}"))
+            .hasStatus(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(recuperacaoSenhaService);
+    }
+
+    // a senha nova segue as mesmas regras do cadastro
+    @Test
+    void recuperacao_senhaNovaCurta_retorna400() {
+        assertThat(mvc.post().uri("/api/auth/recuperacao/senha")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tokenRedefinicao\":\"x\",\"novaSenha\":\"123\"}"))
+            .hasStatus(HttpStatus.BAD_REQUEST)
+            .bodyJson().extractingPath("$.campos.novaSenha").isEqualTo("Senha deve ter entre 8 e 72 caracteres");
+        verifyNoInteractions(recuperacaoSenhaService);
+    }
+
+    @Test
+    void recuperacao_senhaNovaValida_retorna204() {
+        assertThat(mvc.post().uri("/api/auth/recuperacao/senha")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tokenRedefinicao\":\"x\",\"novaSenha\":\"senhaNova123\"}"))
+            .hasStatus(HttpStatus.NO_CONTENT);
+        verify(recuperacaoSenhaService).redefinir("x", "senhaNova123");
+    }
+
+    // conta bloqueada por tentativas: 429 genérico com Retry-After
+    @Test
+    void login_bloqueado_retorna429Generico() {
+        when(authService.login(any())).thenThrow(new MuitasTentativasException(120));
+
+        var resposta = assertThat(mvc.post().uri("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(LOGIN_VALIDO));
+        resposta.hasStatus(HttpStatus.TOO_MANY_REQUESTS).hasHeader("Retry-After", "120");
+        resposta.bodyJson().extractingPath("$.detail").isEqualTo(MuitasTentativasException.MENSAGEM);
     }
 }

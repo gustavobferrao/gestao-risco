@@ -19,7 +19,9 @@ const SEVERIDADE_FRONT_PARA_API = { critico: 'CRITICO', alto: 'ALTO', medio: 'ME
 
 const soDigitos = (v = '') => v.replace(/\D/g, '')
 
-function corpoCadastro({ nome, cpf, telefone, email, senha, endereco }) {
+const corpoPerguntas = (perguntas) => perguntas.map(({ pergunta, resposta }) => ({ pergunta: pergunta.trim(), resposta: resposta.trim() }))
+
+function corpoCadastro({ nome, cpf, telefone, email, senha, endereco, perguntas }) {
   return {
     nome: nome.trim(),
     cpf: soDigitos(cpf),
@@ -27,6 +29,7 @@ function corpoCadastro({ nome, cpf, telefone, email, senha, endereco }) {
     email: email.trim(),
     senha,
     ...(endereco && { endereco: corpoEndereco(endereco) }),
+    ...(perguntas && { perguntasSeguranca: corpoPerguntas(perguntas) }),
   }
 }
 
@@ -66,6 +69,39 @@ export const authService = {
   /** Cadastro público: a API sempre cria CIDADAO e já devolve { token, usuario }. */
   cadastrar(dados) {
     return api('/api/auth/cadastro', { metodo: 'POST', corpo: corpoCadastro(dados) })
+  },
+
+  // ----- senha esquecida, por perguntas de segurança -----
+
+  /** 1) e-mail -> { perguntas: [3 textos] }. A API nunca diz se o e-mail existe. */
+  perguntasRecuperacao(email) {
+    return api('/api/auth/recuperacao/perguntas', { metodo: 'POST', corpo: { email: email.trim() } })
+  },
+
+  /** 2) respostas -> { tokenRedefinicao, validadeMinutos }. Erradas: 401 com mensagem genérica. */
+  conferirRespostas(email, respostas) {
+    return api('/api/auth/recuperacao/respostas', { metodo: 'POST', corpo: { email: email.trim(), respostas } })
+  },
+
+  /** 3) senha nova (mesmas regras do cadastro). As sessões abertas da conta caem. */
+  redefinirSenha(tokenRedefinicao, novaSenha) {
+    return api('/api/auth/recuperacao/senha', { metodo: 'POST', corpo: { tokenRedefinicao, novaSenha } })
+  },
+}
+
+/** Perguntas de segurança do usuário logado (só o texto; as respostas nunca voltam da API). */
+export const perguntasSegurancaService = {
+  /** { disponivel, configuradas, perguntas }; disponivel = false para conta só do Google */
+  buscar({ signal } = {}) {
+    return api('/api/usuarios/me/perguntas-seguranca', { signal })
+  },
+
+  /** Cadastra ou troca as 3 perguntas; pede a senha atual. */
+  salvar(senhaAtual, perguntas) {
+    return api('/api/usuarios/me/perguntas-seguranca', {
+      metodo: 'PUT',
+      corpo: { senhaAtual, perguntas: corpoPerguntas(perguntas) },
+    })
   },
 }
 

@@ -28,7 +28,7 @@ function Bloco({ titulo, passo, onEditar, linhas }) {
   )
 }
 
-export function StepReview({ form, onEditar }) {
+export function StepReview({ form, onEditar, passos }) {
   const d = form.dados
   const erro = form.erroAceite
 
@@ -41,7 +41,7 @@ export function StepReview({ form, onEditar }) {
 
       <Bloco
         titulo="Conta"
-        passo={1}
+        passo={passos.conta}
         onEditar={onEditar}
         linhas={[
           ['Nome', d.nome],
@@ -52,8 +52,14 @@ export function StepReview({ form, onEditar }) {
         ]}
       />
       <Bloco
+        titulo="Perguntas de segurança"
+        passo={passos.seguranca}
+        onEditar={onEditar}
+        linhas={d.perguntas.map((p, i) => [`Pergunta ${i + 1}`, p.pergunta])}
+      />
+      <Bloco
         titulo="Endereço"
-        passo={2}
+        passo={passos.endereco}
         onEditar={onEditar}
         linhas={[['Onde você mora', resumoEndereco(d.endereco) ?? 'Vai informar depois']]}
       />
