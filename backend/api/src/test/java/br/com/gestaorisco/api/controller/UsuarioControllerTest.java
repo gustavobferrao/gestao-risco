@@ -29,6 +29,7 @@ class UsuarioControllerTest {
 
     @Autowired MockMvcTester mvc;
     @MockitoBean EnderecoUsuarioService enderecoUsuarioService;
+    @MockitoBean br.com.gestaorisco.api.service.PerguntaSegurancaService perguntaSegurancaService;
 
     private static final String BODY_COMPLETO = """
         {"cep":"25620003","logradouro":"Rua do Imperador","numero":"100","consentimento":true}
@@ -130,5 +131,28 @@ class UsuarioControllerTest {
         assertThat(mvc.delete().uri("/api/usuarios/me/endereco").with(logado(1)))
             .hasStatus(HttpStatus.NO_CONTENT);
         verify(enderecoUsuarioService).remover(1);
+    }
+
+    // só o texto das perguntas sai da API
+    @Test
+    void perguntasSeguranca_retorna200() {
+        when(perguntaSegurancaService.situacao(1)).thenReturn(
+            new br.com.gestaorisco.api.dto.response.PerguntasSegurancaResponse(true, true, java.util.List.of("P1?", "P2?", "P3?")));
+
+        assertThat(mvc.get().uri("/api/usuarios/me/perguntas-seguranca").with(logado(1)))
+            .hasStatus(HttpStatus.OK)
+            .bodyJson().extractingPath("$.configuradas").isEqualTo(true);
+    }
+
+    @Test
+    void salvarPerguntas_semSenhaAtual_retorna400() {
+        assertThat(mvc.put().uri("/api/usuarios/me/perguntas-seguranca").with(logado(1))
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("""
+                    {"perguntas":[{"pergunta":"Pergunta um?","resposta":"abc"},
+                                  {"pergunta":"Pergunta dois?","resposta":"def"},
+                                  {"pergunta":"Pergunta tres?","resposta":"ghi"}]}"""))
+            .hasStatus(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(perguntaSegurancaService);
     }
 }

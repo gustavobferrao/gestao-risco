@@ -11,6 +11,7 @@ const MENSAGENS_PADRAO = {
   404: 'Recurso não encontrado.',
   409: 'A operação conflita com dados existentes.',
   422: 'Não foi possível realizar a operação.',
+  429: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.',
 }
 
 // Sessão atual, preenchida pelo AuthProvider (lib/auth-context.jsx).
