@@ -104,6 +104,20 @@ export function PreferencesPage({ enderecoReq }) {
           options={idiomas}
         />
       </Secao>
+
+      <Secao id="pref-privacidade" titulo="Privacidade e termos">
+        <p className="text-base text-ink2">
+          Veja como o SafeZone usa seus dados e como pedir acesso, correção ou exclusão.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-base font-bold">
+          <a href="/legal/privacidade" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+            Política de privacidade
+          </a>
+          <a href="/legal/termos" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+            Termos de uso
+          </a>
+        </div>
+      </Secao>
     </div>
   )
 }
