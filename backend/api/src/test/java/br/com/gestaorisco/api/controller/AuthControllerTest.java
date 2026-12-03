@@ -18,6 +18,7 @@ import br.com.gestaorisco.api.exception.CredenciaisInvalidasException;
 import br.com.gestaorisco.api.exception.RegraNegocioException;
 import br.com.gestaorisco.api.model.enums.Perfil;
 import br.com.gestaorisco.api.service.AuthService;
+import br.com.gestaorisco.api.service.RecuperacaoSenhaService;
 import org.springframework.context.annotation.Import;
 import br.com.gestaorisco.api.config.SecurityConfig;
 
@@ -27,6 +28,7 @@ class AuthControllerTest {
 
     @Autowired MockMvcTester mvc;
     @MockitoBean AuthService authService;
+    @MockitoBean RecuperacaoSenhaService recuperacaoSenhaService;
 
     private static final String CADASTRO_VALIDO = """
             {"nome":"Maria Silva","cpf":"52998224725","telefone":"11987654321",
@@ -171,5 +173,60 @@ class AuthControllerTest {
                     {"idToken":"falso"}
                     """))
             .hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    // ===================== esqueci a senha =====================
+
+    // resposta 202 com mensagem neutra (não diz se a conta existe), sem token
+    @Test
+    void esqueciSenha_valido_retorna202ComMensagemNeutra() {
+        var resposta = assertThat(mvc.post().uri("/api/auth/esqueci-senha")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"maria@exemplo.com\"}"))
+            .hasStatus(HttpStatus.ACCEPTED)
+            .bodyJson();
+        resposta.extractingPath("$.mensagem").isEqualTo(AuthController.PEDIDO_RECEBIDO);
+        verify(recuperacaoSenhaService).solicitar("maria@exemplo.com");
+    }
+
+    // e-mail mal formado: 400 e o service nem é chamado
+    @Test
+    void esqueciSenha_emailInvalido_retorna400() {
+        assertThat(mvc.post().uri("/api/auth/esqueci-senha")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"nao-e-email\"}"))
+            .hasStatus(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(recuperacaoSenhaService);
+    }
+
+    // rota pública: funciona sem token
+    @Test
+    void redefinirSenha_valido_retorna204() {
+        assertThat(mvc.post().uri("/api/auth/redefinir-senha")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"abc\",\"novaSenha\":\"novaSenha123\"}"))
+            .hasStatus(HttpStatus.NO_CONTENT);
+        verify(recuperacaoSenhaService).redefinir("abc", "novaSenha123");
+    }
+
+    @Test
+    void redefinirSenha_senhaCurta_retorna400() {
+        assertThat(mvc.post().uri("/api/auth/redefinir-senha")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"abc\",\"novaSenha\":\"curta\"}"))
+            .hasStatus(HttpStatus.BAD_REQUEST)
+            .bodyJson().extractingPath("$.campos.novaSenha").isEqualTo("Senha deve ter entre 8 e 72 caracteres");
+        verifyNoInteractions(recuperacaoSenhaService);
+    }
+
+    // link vencido ou já usado: 422 com a mensagem do service
+    @Test
+    void redefinirSenha_linkInvalido_retorna422() {
+        doThrow(new RegraNegocioException("Link inválido")).when(recuperacaoSenhaService).redefinir(any(), any());
+        assertThat(mvc.post().uri("/api/auth/redefinir-senha")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"abc\",\"novaSenha\":\"novaSenha123\"}"))
+            .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+            .bodyJson().extractingPath("$.detail").isEqualTo("Link inválido");
     }
 }

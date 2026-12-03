@@ -6,6 +6,7 @@ import { AlertTakeover } from '@/components/alert-takeover'
 import { AgentApp } from '@/components/agent/agent-app'
 import { ForecastPage } from '@/components/forecast-page'
 import { LoginScreen } from '@/components/login-screen'
+import { EsqueciSenhaScreen, RedefinirSenhaScreen } from '@/components/recuperar-senha'
 import { MapPage } from '@/components/map-page'
 import { Navbar } from '@/components/navbar'
 import { Overview } from '@/components/overview'
@@ -310,8 +311,21 @@ function Dashboard({ onLogout }) {
 
 export function SafeZoneApp() {
   const { usuario, pronto, sair } = useAuth()
-  // só para quem não está logado: tela de login ou de cadastro
+  // só para quem não está logado: login, cadastro, "esqueci a senha" ou "nova senha"
   const [telaPublica, setTelaPublica] = useState('login')
+  const [tokenRedefinicao, setTokenRedefinicao] = useState(null)
+
+  // link do e-mail de "esqueci a senha" (?redefinir=<token>): guarda o token só na
+  // memória e tira da barra de endereço (não fica no histórico nem vaza em compartilhamento)
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const token = url.searchParams.get('redefinir')
+    if (!token) return
+    url.searchParams.delete('redefinir')
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+    setTokenRedefinicao(token)
+    setTelaPublica('redefinir')
+  }, [])
 
   const irPara = useCallback((tela) => {
     setTelaPublica(tela)
@@ -340,5 +354,17 @@ export function SafeZoneApp() {
     )
   }
 
-  return <LoginScreen onCriarConta={() => irPara('signup')} />
+  if (telaPublica === 'esqueci') return <EsqueciSenhaScreen onVoltarLogin={() => irPara('login')} />
+
+  if (telaPublica === 'redefinir' && tokenRedefinicao) {
+    return (
+      <RedefinirSenhaScreen
+        token={tokenRedefinicao}
+        onVoltarLogin={() => irPara('login')}
+        onPedirNovoLink={() => irPara('esqueci')}
+      />
+    )
+  }
+
+  return <LoginScreen onCriarConta={() => irPara('signup')} onEsqueciSenha={() => irPara('esqueci')} />
 }

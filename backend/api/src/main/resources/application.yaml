@@ -24,6 +24,14 @@ spring:
       ddl-auto: ${JPA_DDL_AUTO:update}
     open-in-view: false
 
+  task:
+    execution:
+      # @Async (envio do "esqueci a senha"): pool pequeno e fila limitada
+      pool:
+        core-size: 2
+        max-size: 4
+        queue-capacity: 50
+
 server:
   # o Render informa a porta pela variável PORT
   port: ${PORT:8080}
@@ -38,6 +46,23 @@ app:
     # Sem padrão de propósito: a API não sobe sem ela.
     secret: ${JWT_SECRET:}
     expiracao-horas: ${JWT_EXPIRACAO_HORAS:12}
+
+  # endereço do front: base do link de "esqueci a senha" enviado por e-mail
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+
+  email:
+    # API HTTP do Brevo (o Render gratuito bloqueia SMTP). Sem chave = envio desligado.
+    brevo:
+      api-key: ${BREVO_API_KEY:}
+    # remetente verificado no painel do Brevo
+    remetente: ${EMAIL_REMETENTE:}
+    nome-remetente: ${EMAIL_NOME_REMETENTE:SafeZone}
+
+  recuperacao-senha:
+    validade-minutos: ${RECUPERACAO_SENHA_VALIDADE_MINUTOS:30}
+    maximo-por-usuario-hora: 3
+    # teto geral: protege a cota diária do provedor de e-mail
+    maximo-geral-hora: ${RECUPERACAO_SENHA_MAXIMO_HORA:100}
 
   google:
     # ID do cliente OAuth (Google Cloud). Vazio = login com Google desligado.

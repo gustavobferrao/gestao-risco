@@ -232,6 +232,9 @@ Também dá para criar um morador novo pela tela **Criar conta**.
 | `JWT_SECRET` | *(string aleatória)* | **Obrigatória.** Assina o token do SafeZone; pelo menos 32 bytes (`openssl rand -base64 48`). Sem ela a API não sobe |
 | `JWT_EXPIRACAO_HORAS` | `12` | *Opcional.* Validade do token. O padrão é `12` |
 | `GOOGLE_CLIENT_ID` | `<id>.apps.googleusercontent.com` | *Opcional.* ID do cliente OAuth do Google Cloud. Vazio deixa o login com Google desligado |
+| `FRONTEND_URL` | `http://localhost:3000` | *Opcional.* Endereço do front, base do link de "esqueci a senha". O padrão é `http://localhost:3000` |
+| `BREVO_API_KEY` | *(chave da API do Brevo)* | *Opcional.* Envia o e-mail de "esqueci a senha" pela API HTTP do Brevo (o Render gratuito bloqueia SMTP). Vazio deixa o envio desligado |
+| `EMAIL_REMETENTE` | `safezone@seudominio.com` | *Opcional.* Remetente verificado no painel do Brevo (Senders) |
 
 ### Front: `frontend/.env.local`
 
@@ -255,6 +258,8 @@ Base: `http://localhost:8080`. Todas as respostas são JSON. Os erros seguem o p
 |---|---|---|---|
 | `POST` | `/api/auth/cadastro` | — | Cadastro público (sempre cria `CIDADAO`); devolve `{ token, usuario }` |
 | `POST` | `/api/auth/login` | — | Login com e-mail e senha; devolve `{ token, usuario }` (`id`, `nome`, `perfil`, `orgaoId`, `orgaoNome`) |
+| `POST` | `/api/auth/esqueci-senha` | — | Recebe `{ email }` e envia um link de redefinição (uso único, 30 min). Responde sempre `202` com a mesma mensagem, exista ou não a conta |
+| `POST` | `/api/auth/redefinir-senha` | — | Recebe `{ token, novaSenha }` e troca a senha; `204`, ou `422` se o link for inválido, usado ou vencido |
 | `POST` | `/api/auth/google` | — | Login com Google: recebe `{ idToken }`, cria um `CIDADAO` no primeiro acesso e devolve `{ token, usuario }` |
 | `POST` | `/api/agentes` | agente | Um agente cadastra outro agente (no mesmo órgão) |
 | `GET` | `/api/alertas` | — | Lista alertas (filtros: `status`, `areaId`) |
@@ -345,7 +350,7 @@ A produção usa **Vercel** (front), **Render** (API em Docker) e **TiDB Cloud S
 | Parte | Onde | Configuração |
 |---|---|---|
 | Front | Vercel, Root Directory `frontend` | `NEXT_PUBLIC_API_URL` = URL da API no Render, sem barra no final, e `NEXT_PUBLIC_GOOGLE_CLIENT_ID` |
-| API | Render, Web Service Docker, Root Directory `backend/api` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JPA_DDL_AUTO=none`, `DB_POOL_SIZE=5`, `CORS_ALLOWED_ORIGINS` = URL da Vercel, `JWT_SECRET` e `GOOGLE_CLIENT_ID` |
+| API | Render, Web Service Docker, Root Directory `backend/api` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JPA_DDL_AUTO=none`, `DB_POOL_SIZE=5`, `CORS_ALLOWED_ORIGINS` = URL da Vercel, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `FRONTEND_URL` = URL da Vercel, `BREVO_API_KEY` e `EMAIL_REMETENTE` |
 | Banco | TiDB Cloud Starter | Dump do banco local sem triggers e views, depois [`database/tidb/01_auditoria_views.sql`](database/tidb/01_auditoria_views.sql) |
 
 O TiDB é compatível com MySQL, mas não tem triggers, stored procedures nem funções geográficas. Por isso:

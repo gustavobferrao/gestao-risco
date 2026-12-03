@@ -63,6 +63,16 @@ export const authService = {
     return api('/api/auth/google', { metodo: 'POST', corpo: { idToken } })
   },
 
+  /** "Esqueci a senha": a API responde sempre igual, exista ou não a conta. Devolve { mensagem }. */
+  esqueciSenha(email) {
+    return api('/api/auth/esqueci-senha', { metodo: 'POST', corpo: { email: email.trim() } })
+  },
+
+  /** Troca a senha com o token do link do e-mail (uso único). 422 = link inválido, usado ou vencido. */
+  redefinirSenha({ token, novaSenha }) {
+    return api('/api/auth/redefinir-senha', { metodo: 'POST', corpo: { token, novaSenha } })
+  },
+
   /** Cadastro público: a API sempre cria CIDADAO e já devolve { token, usuario }. */
   cadastrar(dados) {
     return api('/api/auth/cadastro', { metodo: 'POST', corpo: corpoCadastro(dados) })

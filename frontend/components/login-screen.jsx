@@ -19,7 +19,7 @@ const RECURSOS = [
 ]
 
 // O perfil (morador ou agente) vem do banco no login: a tela não pergunta.
-export function LoginScreen({ onCriarConta }) {
+export function LoginScreen({ onCriarConta, onEsqueciSenha }) {
   const { prefs, atualizar, t } = usePrefs()
   const { entrar: entrarNaApi, entrarComGoogle } = useAuth()
   const [email, setEmail] = useState('')
@@ -183,6 +183,13 @@ export function LoginScreen({ onCriarConta }) {
               onChange={(e) => setSenha(e.target.value)}
               error={tentou ? erroSenha : undefined}
             />
+            <button
+              type="button"
+              onClick={onEsqueciSenha}
+              className="-mt-1 self-end text-base font-bold text-ink underline underline-offset-4"
+            >
+              Esqueci minha senha
+            </button>
 
             <button
               type="submit"
