@@ -5,7 +5,7 @@ import { Building2, CircleAlert, CircleCheck, UserPlus } from 'lucide-react'
 import { TextField } from '@/components/agent/fields'
 import { agentesService } from '@/lib/api/services'
 import { useAuth } from '@/lib/auth-context'
-import { cpfValido, emailValido, maskCpf, maskTelefone, telefoneValido } from '@/lib/masks'
+import { cpfValido, emailValido, erroSenha, maskCpf, maskTelefone, telefoneValido } from '@/lib/masks'
 
 const vazio = { nome: '', cpf: '', telefone: '', email: '', senha: '', confirma: '' }
 const CAMPOS_API = new Set(['nome', 'cpf', 'telefone', 'email', 'senha'])
@@ -16,7 +16,8 @@ function validar(d) {
   if (!cpfValido(d.cpf)) e.cpf = 'CPF inválido. Confira os 11 números.'
   if (!telefoneValido(d.telefone)) e.telefone = 'Telefone inválido. Use DDD e número.'
   if (!emailValido(d.email)) e.email = 'E-mail inválido. Exemplo: nome@orgao.gov.br'
-  if (d.senha.length < 8) e.senha = 'A senha precisa ter pelo menos 8 caracteres.'
+  const senhaInvalida = erroSenha(d.senha)
+  if (senhaInvalida) e.senha = senhaInvalida
   if (d.confirma !== d.senha || !d.confirma) e.confirma = 'As senhas não são iguais.'
   return e
 }

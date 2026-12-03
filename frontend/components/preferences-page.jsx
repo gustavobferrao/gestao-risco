@@ -6,6 +6,7 @@ import { categoriasRisco } from '@/lib/mock-data'
 import { formatarDistancia } from '@/lib/format'
 import { idiomas } from '@/lib/i18n'
 import { MeuEndereco } from '@/components/endereco/meu-endereco'
+import { MinhasPerguntas } from '@/components/seguranca/minhas-perguntas'
 
 function Secao({ id, titulo, children }) {
   return (
@@ -33,6 +34,8 @@ export function PreferencesPage({ enderecoReq }) {
           <MeuEndereco enderecoReq={enderecoReq} />
         </Secao>
       )}
+
+      <MinhasPerguntas />
 
       <Secao id="pref-tipos" titulo={t('prefs.types')}>
         <p className="-mt-3 text-base text-ink2">{t('prefs.typesHint')}</p>

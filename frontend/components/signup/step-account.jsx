@@ -43,7 +43,7 @@ export function StepAccount({ form }) {
           type={mostrar ? 'text' : 'password'}
           autoComplete="new-password"
           rightSlot={toggle}
-          hint="Mínimo de 8 caracteres."
+          hint="De 8 a 72 caracteres."
           {...form.props('senha')}
         />
         {form.dados.senha && (

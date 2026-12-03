@@ -12,6 +12,7 @@ import { abrigosService, alertasService, areasRiscoService, avisosSeguroService,
 import { useApi } from '@/lib/api/use-api'
 import { useAuth } from '@/lib/auth-context'
 import { TeamPage } from '@/components/agent/team-page'
+import { MinhasPerguntas } from '@/components/seguranca/minhas-perguntas'
 import { useCidadeDoAgente } from '@/lib/use-cidade-agente'
 import { useDetalheArea } from '@/lib/use-detalhe-area'
 import { tiposEvento } from '@/lib/agent-data'
@@ -184,7 +185,14 @@ export function AgentApp({ onLogout }) {
         {view === 'abrigos' && <ShelterList cidadeAgente={cidadeAgente} onAlterado={abrigosReq.recarregar} />}
         {view === 'historico' && <HistoryList alertas={alertas} cidade={cidadeAgente.cidade} onVerArea={verArea} />}
         {view === 'previsao' && <ForecastPage perfil="agente" onEmitirPreventivo={abrirModal} />}
-        {view === 'equipe' && <TeamPage />}
+        {view === 'equipe' && (
+          <div className="flex flex-col gap-6">
+            <TeamPage />
+            <div className="mx-auto w-full max-w-2xl">
+              <MinhasPerguntas />
+            </div>
+          </div>
+        )}
       </main>
 
       {modalArea}

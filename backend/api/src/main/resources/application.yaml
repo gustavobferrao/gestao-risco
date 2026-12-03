@@ -43,6 +43,11 @@ app:
     # ID do cliente OAuth (Google Cloud). Vazio = login com Google desligado.
     client-id: ${GOOGLE_CLIENT_ID:}
 
+  limite-requisicoes:
+    # Chamadas por minuto, por IP, nas rotas sem limite próprio (login, cadastro e
+    # recuperação de senha têm limites menores, fixos no LimiteRequisicoesFilter).
+    geral-por-minuto: ${LIMITE_GERAL_POR_MINUTO:120}
+
   simulacao:
     # Simulação do simpósio. Desligada, o botão "Entrar na simulação" some do app.
     ativa: ${SIMULACAO_ATIVA:false}

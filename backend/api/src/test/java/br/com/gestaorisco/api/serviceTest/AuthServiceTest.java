@@ -43,6 +43,8 @@ class AuthServiceTest {
     @Mock EnderecoUsuarioService enderecoUsuarioService;
     @Mock TokenService tokenService;
     @Mock GoogleTokenVerifier googleTokenVerifier;
+    @Mock br.com.gestaorisco.api.service.PerguntaSegurancaService perguntaSegurancaService;
+    @Mock br.com.gestaorisco.api.security.LimiteTentativas limiteTentativas;
 
     @InjectMocks AuthService service;
 

@@ -1,5 +1,7 @@
 package br.com.gestaorisco.api.model;
 
+import java.time.LocalDateTime;
+
 import br.com.gestaorisco.api.model.enums.Perfil;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -60,6 +62,13 @@ public class Usuario {
     /** Participando da simulação do simpósio agora: a posição passa a ser a da faculdade (script 14). */
     @Column(name = "modo_simulacao", nullable = false, columnDefinition = "BOOLEAN")
     private boolean modoSimulacao;
+
+    /**
+     * Última troca de senha (UTC). Tokens emitidos antes disso deixam de valer (script 15).
+     * Nulo enquanto a senha nunca foi trocada.
+     */
+    @Column(name = "senha_alterada_em")
+    private LocalDateTime senhaAlteradaEm;
 
     /** Obrigatório quando o perfil é AGENTE (regra validada no service). */
     @ManyToOne(fetch = FetchType.LAZY)
