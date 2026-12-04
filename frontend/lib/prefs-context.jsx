@@ -22,7 +22,7 @@ export function PrefsProvider({ children }) {
     html.dataset.font = prefs.fonteGrande ? 'large' : 'normal'
     html.lang = idiomas.find((i) => i.id === prefs.idioma)?.htmlLang ?? 'pt-BR'
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', prefs.altoContraste ? '#000000' : '#0B3D3C')
+    if (meta) meta.setAttribute('content', prefs.altoContraste ? '#16251F' : '#0B3D3C')
   }, [prefs.altoContraste, prefs.fonteGrande, prefs.idioma])
 
   const atualizar = useCallback((patch) => setPrefs((atual) => ({ ...atual, ...patch })), [])
