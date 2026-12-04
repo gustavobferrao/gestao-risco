@@ -201,6 +201,20 @@ export function LoginScreen({ onCriarConta, onEsqueciSenha }) {
             </button>
           </form>
 
+          {googleLoginAtivo && (
+            <p className="mt-4 text-center text-sm text-ink2">
+              Ao entrar com o Google, você concorda com os{' '}
+              <a href="/legal/termos" target="_blank" rel="noopener noreferrer" className="font-bold text-ink underline underline-offset-2">
+                Termos de uso
+              </a>{' '}
+              e a{' '}
+              <a href="/legal/privacidade" target="_blank" rel="noopener noreferrer" className="font-bold text-ink underline underline-offset-2">
+                Política de privacidade
+              </a>
+              .
+            </p>
+          )}
+
           <p className="mt-5 text-center text-base text-ink2">
             Ainda não tem conta?{' '}
             <button type="button" onClick={onCriarConta} className="font-bold text-ink underline underline-offset-4">

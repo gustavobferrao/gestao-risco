@@ -82,11 +82,11 @@ export function StepReview({ form, onEditar, passos }) {
           />
           <span>
             Li e aceito os{' '}
-            <a href="#termos" className="font-bold underline underline-offset-2">
+            <a href="/legal/termos" target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-2">
               Termos de uso
             </a>{' '}
             e a{' '}
-            <a href="#privacidade" className="font-bold underline underline-offset-2">
+            <a href="/legal/privacidade" target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-2">
               Política de privacidade
             </a>
             .
