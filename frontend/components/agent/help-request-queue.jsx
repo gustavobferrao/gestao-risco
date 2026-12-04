@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowRight, CircleCheck, CircleX, Clock, HandHelping, Inbox, MapPin, Phone, Truck } from 'lucide-react'
+import { ArrowRight, CircleCheck, CircleHelp, CircleX, Clock, DoorOpen, HandHelping, Home, Inbox, ShieldCheck, LifeBuoy, MapPin, Phone, Truck } from 'lucide-react'
 import { Carregando, ErroApi } from '@/components/api-state'
 import { SelectField } from '@/components/agent/fields'
 import { cn } from '@/lib/utils'
@@ -20,7 +20,7 @@ export const FILTROS_STATUS_PEDIDO = [
   { value: 'ativos', label: 'Em aberto (recebidos e em atendimento)' },
   { value: 'recebido', label: 'Recebidos' },
   { value: 'atendimento', label: 'Em atendimento' },
-  { value: 'concluido', label: 'Concluídos' },
+  { value: 'concluido', label: 'Concluídos (acompanhar chegada ao abrigo)' },
   { value: 'cancelado', label: 'Cancelados' },
 ]
 
@@ -64,7 +64,86 @@ function Filtros({ filtros, onFiltros, areas, cidade }) {
   )
 }
 
-function PedidoItem({ p, onAvancar }) {
+/** O que o morador respondeu depois da conclusão (ou que ainda não respondeu). */
+function PosAtendimento({ p, onRegistrarSaida }) {
+  const [enviando, setEnviando] = useState(false)
+  const [erro, setErro] = useState(null)
+  if (p.status !== 'concluido') return null
+
+  async function registrarSaida() {
+    setEnviando(true)
+    setErro(null)
+    try {
+      await onRegistrarSaida(p)
+    } catch (e) {
+      setErro(e?.message ?? 'Não foi possível registrar a saída.')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  const info = {
+    ABRIGO: {
+      Icon: Home,
+      classe: 'border-safe bg-safe-soft text-safe-ink',
+      texto: p.saidaAbrigo_em
+        ? `Esteve no abrigo ${p.abrigoChegada?.nome ?? ''} (chegou às ${p.chegada_em}, saiu às ${p.saidaAbrigo_em})`
+        : `No abrigo ${p.abrigoChegada?.nome ?? ''} desde ${p.chegada_em}`,
+    },
+    LOCAL_SEGURO: { Icon: ShieldCheck, classe: 'border-safe bg-safe-soft text-safe-ink', texto: `Em local seguro (confirmou às ${p.chegada_em})` },
+    PRECISA_AJUDA: { Icon: LifeBuoy, classe: 'border-help bg-help-soft text-help-ink', texto: `Ainda precisa de ajuda: novo pedido aberto às ${p.chegada_em}` },
+  }[p.chegada] ?? { Icon: CircleHelp, classe: 'border-mid bg-mid-soft text-mid-ink', texto: 'Ainda não respondeu onde está. Vale fazer contato.' }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className={cn('flex items-start gap-2 rounded-lg border-l-4 px-3 py-2 text-sm font-bold', info.classe)}>
+        <info.Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        {info.texto}
+      </p>
+      {p.noAbrigo && onRegistrarSaida && (
+        <button
+          type="button"
+          onClick={registrarSaida}
+          disabled={enviando}
+          className="flex min-h-11 items-center gap-2 self-start rounded-xl border-2 border-line-strong px-3 text-sm font-bold disabled:opacity-60"
+        >
+          <DoorOpen className="size-4" aria-hidden="true" />
+          {enviando ? 'Liberando a vaga…' : 'Registrar saída do abrigo'}
+        </button>
+      )}
+      {erro && (
+        <p role="alert" className="text-sm font-bold text-crit-ink">
+          {erro}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Resumo do acompanhamento dos pedidos concluídos da lista. */
+function ResumoChegada({ pedidos }) {
+  const concluidos = pedidos.filter((p) => p.status === 'concluido')
+  if (!concluidos.length) return null
+  const contar = (f) => concluidos.filter(f).length
+  const itens = [
+    ['No abrigo', contar((p) => p.noAbrigo)],
+    ['Em local seguro', contar((p) => p.chegada === 'LOCAL_SEGURO')],
+    ['Pediram ajuda de novo', contar((p) => p.chegada === 'PRECISA_AJUDA')],
+    ['Sem resposta', contar((p) => !p.chegada)],
+  ]
+  return (
+    <dl aria-label="Acompanhamento depois do atendimento" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {itens.map(([rotulo, n]) => (
+        <div key={rotulo} className="rounded-xl border-2 border-line bg-surface p-3">
+          <dt className="text-sm font-bold text-ink2">{rotulo}</dt>
+          <dd className="text-2xl font-extrabold">{n}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function PedidoItem({ p, onAvancar, onRegistrarSaida }) {
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState(null)
   const proxima = statusPedido.find((s) => s.id === p.status).proxima
@@ -95,6 +174,7 @@ function PedidoItem({ p, onAvancar }) {
           <StatusBadge status={p.status} />
         </div>
         <p className="text-lg font-bold">{p.solicitante}</p>
+        {p.pedidoOrigemId && <p className="text-sm font-bold text-help-ink">Continuação do pedido #{p.pedidoOrigemId}</p>}
         <p className="text-base">{p.descricao}</p>
         <p className="flex items-start gap-1.5 text-base text-ink2">
           <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -114,6 +194,7 @@ function PedidoItem({ p, onAvancar }) {
           Aberto às {p.horario}
           {p.encerrado_em && ` · ${p.status === 'cancelado' ? 'cancelado' : 'concluído'} às ${p.encerrado_em}`}
         </p>
+        <PosAtendimento p={p} onRegistrarSaida={onRegistrarSaida} />
         {erro && (
           <p role="alert" className="text-sm font-bold text-crit-ink">
             {erro}
@@ -147,7 +228,18 @@ function PedidoItem({ p, onAvancar }) {
 }
 
 /** Fila de pedidos de ajuda (SOS) da cidade do agente, com filtros de situação e área. */
-export function HelpRequestQueue({ pedidos, carregando, erro, onTentarNovamente, filtros, onFiltros, areas, cidade, onAvancar }) {
+export function HelpRequestQueue({
+  pedidos,
+  carregando,
+  erro,
+  onTentarNovamente,
+  filtros,
+  onFiltros,
+  areas,
+  cidade,
+  onAvancar,
+  onRegistrarSaida,
+}) {
   const ordenados = [...pedidos].sort((a, b) => {
     if (ordemStatus[a.status] !== ordemStatus[b.status]) return ordemStatus[a.status] - ordemStatus[b.status]
     return b.minutosAtras - a.minutosAtras // mais antigo primeiro: quem espera há mais tempo
@@ -166,6 +258,8 @@ export function HelpRequestQueue({ pedidos, carregando, erro, onTentarNovamente,
 
       <Filtros filtros={filtros} onFiltros={onFiltros} areas={areas} cidade={cidade} />
 
+      <ResumoChegada pedidos={pedidos} />
+
       {erro && <ErroApi erro={erro} onTentarNovamente={onTentarNovamente} />}
       {carregando && pedidos.length === 0 && <Carregando texto="Buscando pedidos de ajuda…" />}
 
@@ -178,7 +272,7 @@ export function HelpRequestQueue({ pedidos, carregando, erro, onTentarNovamente,
 
       <ul className="flex flex-col gap-3">
         {ordenados.map((p) => (
-          <PedidoItem key={p.id} p={p} onAvancar={onAvancar} />
+          <PedidoItem key={p.id} p={p} onAvancar={onAvancar} onRegistrarSaida={onRegistrarSaida} />
         ))}
       </ul>
     </section>

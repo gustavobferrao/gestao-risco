@@ -3,6 +3,7 @@ package br.com.gestaorisco.api.model;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import br.com.gestaorisco.api.model.enums.SituacaoChegada;
 import br.com.gestaorisco.api.model.enums.StatusPedido;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -76,6 +77,35 @@ public class PedidoAjuda {
     /** Feito durante a simulação do simpósio: só aparece para quem está nela (script 14). */
     @Column(name = "simulacao", nullable = false, columnDefinition = "BOOLEAN")
     private boolean simulacao;
+
+    // ---- confirmação de chegada (script 16) ----
+
+    /** Resposta do morador depois da conclusão; nula = ainda não respondeu. Só uma por pedido. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "situacao_chegada", length = 15)
+    private SituacaoChegada situacaoChegada;
+
+    /** Abrigo onde o morador confirmou que chegou (só com situacaoChegada = ABRIGO). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "fk_id_abrigo_chegada")
+    private Abrigo abrigoChegada;
+
+    @Column(name = "data_hora_chegada")
+    private LocalDateTime dataHoraChegada;
+
+    /** Quando o morador saiu do abrigo e a vaga voltou a ficar livre. */
+    @Column(name = "data_hora_saida_abrigo")
+    private LocalDateTime dataHoraSaidaAbrigo;
+
+    /** Pedido concluído que este continua ("ainda preciso de ajuda"). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "fk_id_pedido_origem")
+    private PedidoAjuda pedidoOrigem;
+
+    /** Está ocupando uma vaga de abrigo agora? */
+    public boolean estaNoAbrigo() {
+        return abrigoChegada != null && dataHoraSaidaAbrigo == null;
+    }
 
     @PrePersist
     void prePersist() {

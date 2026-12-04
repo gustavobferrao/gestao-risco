@@ -22,6 +22,7 @@ import br.com.gestaorisco.api.exception.AcessoNegadoException;
 import br.com.gestaorisco.api.exception.RecursoNaoEncontradoException;
 import br.com.gestaorisco.api.exception.RegraNegocioException;
 import br.com.gestaorisco.api.model.enums.StatusPedido;
+import br.com.gestaorisco.api.service.ChegadaAbrigoService;
 import br.com.gestaorisco.api.service.PedidoAjudaService;
 import org.springframework.context.annotation.Import;
 import br.com.gestaorisco.api.config.SecurityConfig;
@@ -32,6 +33,7 @@ class PedidoAjudaControllerTest {
 
     @Autowired MockMvcTester mvc;
     @MockitoBean PedidoAjudaService pedidoAjudaService;
+    @MockitoBean ChegadaAbrigoService chegadaAbrigoService;
 
     private static final String BODY_VALIDO = """
             {"descricao":"Água entrando em casa, preciso sair com duas crianças",
@@ -43,7 +45,8 @@ class PedidoAjudaControllerTest {
             LocalDateTime.of(2026, 11, 23, 14, 0),
             new BigDecimal("-23.704500"), new BigDecimal("-46.783200"),
             1, "Morro do Socó", 7, "Maria Silva",
-            "11987654321", "3550308", "São Paulo", null, null);
+            "11987654321", "3550308", "São Paulo", null, null,
+            null, null, null, null, null, null);
 
     // 1) caminho feliz: 201, status ABERTO e usuário do header repassado
     @Test
@@ -253,7 +256,8 @@ class PedidoAjudaControllerTest {
         var emAtendimento = new PedidoAjudaResponse(
                 15, PEDIDO.descricao(), StatusPedido.EM_ATENDIMENTO, PEDIDO.dataHoraSolicitacao(),
                 PEDIDO.latitude(), PEDIDO.longitude(), 1, "Morro do Socó", 7, "Maria Silva",
-                "11987654321", "3550308", "São Paulo", LocalDateTime.of(2026, 11, 23, 14, 5), null);
+                "11987654321", "3550308", "São Paulo", LocalDateTime.of(2026, 11, 23, 14, 5), null,
+                null, null, null, null, null, null);
         when(pedidoAjudaService.alterarStatus(15, StatusPedido.EM_ATENDIMENTO, 1)).thenReturn(emAtendimento);
 
         assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/status")
@@ -333,7 +337,8 @@ class PedidoAjudaControllerTest {
         var cancelado = new PedidoAjudaResponse(
                 15, PEDIDO.descricao(), StatusPedido.CANCELADO, PEDIDO.dataHoraSolicitacao(),
                 PEDIDO.latitude(), PEDIDO.longitude(), 1, "Morro do Socó", 7, "Maria Silva",
-                "11987654321", "3550308", "São Paulo", null, LocalDateTime.of(2026, 11, 23, 14, 10));
+                "11987654321", "3550308", "São Paulo", null, LocalDateTime.of(2026, 11, 23, 14, 10),
+                null, null, null, null, null, null);
         when(pedidoAjudaService.cancelar(15, 7)).thenReturn(cancelado);
 
         assertThat(mvc.patch().uri("/api/pedidos-ajuda/15/cancelar").with(logado(7)))

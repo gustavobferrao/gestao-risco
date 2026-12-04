@@ -84,6 +84,13 @@ export function AgentApp({ onLogout }) {
     recarregarEmAberto()
   }
 
+  // o morador saiu do abrigo: a vaga volta (a lista de abrigos também muda)
+  const registrarSaidaAbrigo = async (pedido) => {
+    await pedidosService.registrarSaidaAbrigo(pedido.id)
+    recarregarPedidos()
+    abrigosReq.recarregar()
+  }
+
   // áreas de risco da cidade, para o filtro da fila
   const areasReq = useApi((signal) => areasRiscoService.listar({}, { signal }), [])
   const areasDaCidade = useMemo(
@@ -154,6 +161,7 @@ export function AgentApp({ onLogout }) {
             cidadeAgente={cidadeAgente}
             onTrocarCidade={trocarCidade}
             onAvancarPedido={avancarPedido}
+            onRegistrarSaida={registrarSaidaAbrigo}
             onNovoAlerta={() => abrirModal()}
             onVerAlertas={() => navegar('alertas')}
             onVerAbrigos={() => navegar('abrigos')}

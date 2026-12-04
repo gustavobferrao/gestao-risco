@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ClaimPage } from '@/components/claim-page'
+import { ChegadaAbrigoModal } from '@/components/chegada-abrigo'
 import { AlertTakeover } from '@/components/alert-takeover'
 import { AgentApp } from '@/components/agent/agent-app'
 import { ForecastPage } from '@/components/forecast-page'
@@ -42,6 +43,8 @@ const LIMITE_ABRIGOS = 50
 const AGUARDANDO = new Promise(() => {})
 // depois de concluído, a aba "Meu SOS" ainda mostra "Concluído" por este tempo
 const MINUTOS_CONCLUIDO_NA_ABA = 60
+// a pergunta "chegou a um local seguro?" abre sozinha só para pedidos concluídos há pouco
+const MINUTOS_PERGUNTA_CHEGADA = 48 * 60
 
 /**
  * Situação do SOS para o indicador da aba: 'recebido' (aguardando),
@@ -110,6 +113,31 @@ function Dashboard({ onLogout }) {
   const chamado = chamadoAtivo ?? pedidos[0] ?? null
   const pedidosAtivos = pedidos.filter((p) => p.ativo).length
   const situacaoSOS = situacaoDoSOS(chamadoAtivo, pedidos[0])
+
+  // concluído o atendimento, pergunta onde o morador está (abrigo, local seguro ou ainda precisa de ajuda).
+  // "Responder depois" esconde a janela até recarregar o app; a pergunta continua em "Meu SOS".
+  const [chegadaAdiada, setChegadaAdiada] = useState(() => new Set())
+  const [idPerguntaChegada, setIdPerguntaChegada] = useState(null)
+  // só o pedido concluído mais recente (a lista vem do mais novo ao mais antigo)
+  const ultimoConcluido = pedidos.find((p) => p.status === 'concluido')
+  const pendenteChegada =
+    ultimoConcluido?.aguardandoChegada &&
+    ultimoConcluido.minutosDesdeEncerramento !== null &&
+    ultimoConcluido.minutosDesdeEncerramento < MINUTOS_PERGUNTA_CHEGADA &&
+    !chegadaAdiada.has(ultimoConcluido.id)
+      ? ultimoConcluido
+      : null
+  useEffect(() => {
+    if (!idPerguntaChegada && pendenteChegada) setIdPerguntaChegada(pendenteChegada.id)
+  }, [idPerguntaChegada, pendenteChegada])
+  // a janela segue o pedido pelo id, para mostrar a resposta depois de gravada
+  const perguntaChegada = idPerguntaChegada ? pedidos.find((p) => p.id === idPerguntaChegada) : null
+  const fecharPerguntaChegada = useCallback(() => {
+    setChegadaAdiada((atual) => new Set(atual).add(idPerguntaChegada))
+    setIdPerguntaChegada(null)
+  }, [idPerguntaChegada])
+  // pedido em que o morador ainda está num abrigo (para o botão "Saí do abrigo")
+  const pedidoNoAbrigo = pedidos.find((p) => p.noAbrigo) ?? null
 
   // alertas são críticos: atualiza periodicamente sem recarregar a página
   // (na simulação, a cada poucos segundos, para o alerta do agente aparecer na hora)
@@ -230,6 +258,22 @@ function Dashboard({ onLogout }) {
     [ibge, recarregarPedidos, avisarSeguro, idCritico],
   )
 
+  const confirmarChegada = useCallback(
+    async (id, resposta) => {
+      await pedidosService.confirmarChegada(id, resposta)
+      recarregarPedidos()
+    },
+    [recarregarPedidos],
+  )
+
+  const sairDoAbrigo = useCallback(
+    async (id) => {
+      await pedidosService.registrarSaidaAbrigo(id)
+      recarregarPedidos()
+    },
+    [recarregarPedidos],
+  )
+
   const cancelarChamado = useCallback(
     async (id) => {
       await pedidosService.cancelar(id)
@@ -279,6 +323,10 @@ function Dashboard({ onLogout }) {
             erro={pedidosReq.erro}
             onTentarNovamente={recarregarPedidos}
             onCancelar={cancelarChamado}
+            pedidoNoAbrigo={pedidoNoAbrigo}
+            onConfirmarChegada={confirmarChegada}
+            onSairDoAbrigo={sairDoAbrigo}
+            simulacao={emSimulacao}
             onAbrirSOS={() => document.querySelector('[data-sos]')?.click()}
           />
         )}
@@ -293,6 +341,16 @@ function Dashboard({ onLogout }) {
         pedidosAtivos={pedidosAtivos}
         cidade={localizacao.cidade}
       />
+
+      {perguntaChegada && !mostrarTakeover && (
+        <ChegadaAbrigoModal
+          chamado={perguntaChegada}
+          onConfirmar={confirmarChegada}
+          onSair={sairDoAbrigo}
+          onFechar={fecharPerguntaChegada}
+          simulacao={emSimulacao}
+        />
+      )}
 
       {mostrarTakeover && (
         <AlertTakeover

@@ -63,4 +63,10 @@ public record AbrigoProximoResponse(
                 v.getTipo() == null ? null : TipoAbrigo.valueOf(v.getTipo()),
                 v.getFonte());
     }
+
+    /** Cópia com outras vagas (na simulação, as vagas reais menos quem está no abrigo pelo exercício). */
+    public AbrigoProximoResponse comVagas(Integer vagas) {
+        return new AbrigoProximoResponse(id, nome, telefone, logradouro, bairro, cep, capacidadeTotal, vagas,
+                latitude, longitude, distanciaKm, situacao, tipo, fonte);
+    }
 }

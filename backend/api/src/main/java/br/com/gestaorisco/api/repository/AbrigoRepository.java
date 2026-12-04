@@ -3,6 +3,7 @@ import br.com.gestaorisco.api.model.Abrigo;
 import br.com.gestaorisco.api.view.AbrigoProximoView;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
@@ -64,4 +65,21 @@ public interface AbrigoRepository extends JpaRepository<Abrigo, Integer> {
         order by distanciaKm, d.nome
         limit :limite""")
     List<AbrigoProximoView> daCidade(int localidadeId, String situacao, int limite);
+
+    /**
+     * Ocupa uma vaga de um abrigo ATIVO em uma só instrução, para duas confirmações
+     * ao mesmo tempo não passarem da capacidade. Devolve 0 se o abrigo está lotado.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+        update abrigo set vagas_disponiveis = vagas_disponiveis - 1
+         where id_abrigo = :id and situacao = 'ATIVO' and vagas_disponiveis > 0""")
+    int ocuparVaga(int id);
+
+    /** Devolve uma vaga, sem passar da capacidade total. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+        update abrigo set vagas_disponiveis = vagas_disponiveis + 1
+         where id_abrigo = :id and vagas_disponiveis < capacidade_total""")
+    int liberarVaga(int id);
 }

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Check, CircleCheck, Clock, LifeBuoy, Siren, CircleX } from 'lucide-react'
 import { Carregando, ErroApi } from '@/components/api-state'
+import { ChegadaAbrigo } from '@/components/chegada-abrigo'
 import { cn } from '@/lib/utils'
 import { usePrefs } from '@/lib/prefs-context'
 import { etapasChamado } from '@/lib/mock-data'
@@ -109,7 +110,18 @@ function Encerrado({ chamado, onAbrirSOS }) {
   )
 }
 
-export function ClaimPage({ chamado, carregando = false, erro = null, onTentarNovamente, onCancelar, onAbrirSOS }) {
+export function ClaimPage({
+  chamado,
+  carregando = false,
+  erro = null,
+  onTentarNovamente,
+  onCancelar,
+  onAbrirSOS,
+  pedidoNoAbrigo = null,
+  onConfirmarChegada,
+  onSairDoAbrigo,
+  simulacao = false,
+}) {
   const { t } = usePrefs()
   const [confirmando, setConfirmando] = useState(false)
   const [cancelando, setCancelando] = useState(false)
@@ -124,7 +136,10 @@ export function ClaimPage({ chamado, carregando = false, erro = null, onTentarNo
     [t('claim.description'), chamado.descricao],
     [t('claim.location'), chamado.localizacao],
     [t('claim.openedAt'), chamado.aberto_em],
+    ...(chamado.pedidoOrigemId ? [[t('claim.origin'), t('claim.continuation', { id: chamado.pedidoOrigemId })]] : []),
   ]
+  // pergunta de chegada: no pedido concluído mostrado; ou, se ele é outro, no pedido em que o morador está no abrigo
+  const pedidoChegada = chamado.status === 'concluido' ? chamado : pedidoNoAbrigo
 
   async function cancelar() {
     setCancelando(true)
@@ -145,6 +160,10 @@ export function ClaimPage({ chamado, carregando = false, erro = null, onTentarNo
         <h1 className="text-3xl font-extrabold">{t('claim.title')}</h1>
         <p className="text-base text-ink2">{t('claim.subtitle')}</p>
       </div>
+
+      {pedidoChegada && onConfirmarChegada && (
+        <ChegadaAbrigo chamado={pedidoChegada} onConfirmar={onConfirmarChegada} onSair={onSairDoAbrigo} simulacao={simulacao} />
+      )}
 
       {!chamado.ativo && <Encerrado chamado={chamado} onAbrirSOS={onAbrirSOS} />}
 
