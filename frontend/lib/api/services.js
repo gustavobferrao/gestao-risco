@@ -295,6 +295,35 @@ export const pedidosService = {
   },
 
   /**
+   * Depois da conclusão, o morador conta onde está (uma vez só por pedido).
+   * situacao: 'ABRIGO' (com abrigoId; ocupa uma vaga), 'LOCAL_SEGURO' ou
+   * 'PRECISA_AJUDA' (abre um novo pedido, com a mensagem opcional).
+   * Abrigo lotado: a API responde 422 com a mensagem.
+   */
+  async confirmarChegada(id, { situacao, abrigoId, mensagem }) {
+    const dados = await api(`/api/pedidos-ajuda/${id}/chegada`, {
+      metodo: 'POST',
+      corpo: { situacao, abrigoId: abrigoId ?? null, mensagem: textoOuNulo(mensagem ?? '') },
+    })
+    return adaptarPedido(dados)
+  },
+
+  /**
+   * Abrigos ativos e com vaga perto do pedido (ponto do pedido, da área ou centro da cidade).
+   * coords { lat, lng } opcional, para quando houver a posição real do morador.
+   */
+  async abrigosSugeridos(id, { coords, signal } = {}) {
+    const params = coords ? { lat: coords.lat, lng: coords.lng } : {}
+    const dados = await api(`/api/pedidos-ajuda/${id}/abrigos-sugeridos`, { params, signal })
+    return marcarRecomendado(dados.map(adaptarAbrigo))
+  },
+
+  /** Morador (ou agente) registra a saída do abrigo: a vaga volta. */
+  async registrarSaidaAbrigo(id) {
+    return adaptarPedido(await api(`/api/pedidos-ajuda/${id}/saida-abrigo`, { metodo: 'PATCH' }))
+  },
+
+  /**
    * Fila do agente. status: 'ativos' (recebido + em atendimento), 'recebido', 'atendimento',
    * 'concluido' ou 'cancelado'. ibge e areaId filtram por cidade e área.
    */

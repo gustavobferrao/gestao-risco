@@ -275,6 +275,15 @@ export function adaptarPedido(p) {
     encerrado_em: horaCurta(p.dataHoraEncerramento),
     // calculado na busca (o pedido do morador é recarregado a cada 20 s)
     minutosDesdeEncerramento: p.dataHoraEncerramento ? minutosDesde(p.dataHoraEncerramento) : null,
+    // resposta do morador depois da conclusão: 'ABRIGO' | 'LOCAL_SEGURO' | 'PRECISA_AJUDA' | null (sem resposta)
+    chegada: p.situacaoChegada ?? null,
+    abrigoChegada: p.abrigoChegadaId ? { id: p.abrigoChegadaId, nome: p.abrigoChegadaNome } : null,
+    chegada_em: horaCurta(p.dataHoraChegada),
+    saidaAbrigo_em: horaCurta(p.dataHoraSaidaAbrigo),
+    noAbrigo: Boolean(p.abrigoChegadaId && !p.dataHoraSaidaAbrigo),
+    // falta o morador dizer onde está (só depois da conclusão)
+    aguardandoChegada: status === 'concluido' && !p.situacaoChegada,
+    pedidoOrigemId: p.pedidoOrigemId ?? null,
   }
 }
 

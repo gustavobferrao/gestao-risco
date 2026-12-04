@@ -24,6 +24,7 @@ export function AgentDashboard({
   cidadeAgente,
   onTrocarCidade,
   onAvancarPedido,
+  onRegistrarSaida,
   onNovoAlerta,
   onVerAlertas,
   onVerAbrigos,
@@ -115,6 +116,7 @@ export function AgentDashboard({
         areas={areasDaCidade}
         cidade={cidade}
         onAvancar={onAvancarPedido}
+        onRegistrarSaida={onRegistrarSaida}
       />
 
       <SafeReports
