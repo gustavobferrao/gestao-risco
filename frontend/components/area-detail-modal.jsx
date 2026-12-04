@@ -156,7 +156,7 @@ export function LinkArea({ area, onVerArea, className }) {
     <button
       type="button"
       onClick={() => onVerArea(area)}
-      className={`font-bold text-ink underline underline-offset-4 hover:text-brand ${className ?? ''}`}
+      className={`font-bold text-ink underline underline-offset-4 hover:text-brand-ink ${className ?? ''}`}
     >
       {area.nome}
     </button>

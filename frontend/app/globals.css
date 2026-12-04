@@ -17,6 +17,7 @@
   --color-brand: var(--sz-brand);
   --color-brand-fg: var(--sz-brand-fg);
   --color-brand-soft: var(--sz-brand-soft);
+  --color-brand-ink: var(--sz-brand-ink);
   --color-crit: var(--sz-crit);
   --color-crit-soft: var(--sz-crit-soft);
   --color-crit-ink: var(--sz-crit-ink);
@@ -210,6 +211,7 @@
   --sz-brand: #0b3d3c;
   --sz-brand-fg: #ffffff;
   --sz-brand-soft: #e6f0ef;
+  --sz-brand-ink: #0b3d3c;
   --sz-focus: #2563eb;
 
   --sz-crit: #dc2626;
@@ -239,17 +241,21 @@
 
 html.hc {
   color-scheme: dark;
-  --sz-bg: #0b0f0f;
-  --sz-surface: #131a1a;
-  --sz-ink: #f5f7f7;
-  --sz-ink2: #c4cccc;
-  --sz-line: #3a4545;
-  --sz-line-strong: #8a9999;
-  --sz-nav: #000000;
-  --sz-nav-fg: #ffffff;
-  --sz-brand: #2dd4bf;
-  --sz-brand-fg: #04100f;
-  --sz-brand-soft: #0f2a29;
+  /* modo escuro: superfícies em cinza azulado e verde escuro menos saturado.
+     Contrastes (WCAG): ink/surface 12,9:1 · ink2/surface 8,3:1 · branco/brand 4,9:1 ·
+     brand/surface 3,2:1 (bordas e ícones) · nav-fg/nav 10,5:1 */
+  --sz-bg: #131a22;
+  --sz-surface: #1c2530;
+  --sz-ink: #e6ebf1;
+  --sz-ink2: #b3bfcc;
+  --sz-line: #34404d;
+  --sz-line-strong: #7d8b9b;
+  --sz-nav: #16251f;
+  --sz-nav-fg: #c9d3df;
+  --sz-brand: #3a7d64;
+  --sz-brand-fg: #ffffff;
+  --sz-brand-soft: #162b24;
+  --sz-brand-ink: #8fc4ac;
   --sz-focus: #facc15;
 
   --sz-crit: #ff5a5a;
@@ -271,9 +277,9 @@ html.hc {
   --sz-help-soft: #231442;
   --sz-help-ink: #e2d3ff;
 
-  --sz-map-bg: #101616;
-  --sz-map-block: #182020;
-  --sz-map-road: #2c3838;
+  --sz-map-bg: #141c24;
+  --sz-map-block: #1b2530;
+  --sz-map-road: #2c3846;
   --sz-map-water: #12303d;
 }
 
@@ -366,6 +372,16 @@ html[data-font='large'] {
 /* alto contraste: o mapa base do OpenStreetMap é claro; inverte só os blocos do mapa */
 html.hc .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(1.1);
+}
+html.hc .leaflet-container {
+  background: var(--sz-map-bg);
+}
+/* no escuro o verde da marca é escuro demais para texto: links usam o tom claro */
+html.hc .leaflet-popup-content a {
+  color: var(--sz-brand-ink);
+}
+html.hc .leaflet-popup-acao:hover {
+  color: var(--sz-brand-fg);
 }
 html.hc .leaflet-control-zoom a,
 html.hc .leaflet-control-attribution {
